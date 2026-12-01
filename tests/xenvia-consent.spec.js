@@ -108,7 +108,7 @@ describe('"Aceptar todas"', () => {
 
         expect(loadedScripts()).toEqual(expect.arrayContaining([
             'https://connect.facebook.net/en_US/fbevents.js',
-            'https://www.clarity.ms/tag/vvrtw05a16',
+            'https://www.clarity.ms/tag/zj4hmojr48',
         ]));
         expect([...window.fbq.queue].map(args => [...args])).toEqual([
             ['init', '766471166259284'],
