@@ -29,7 +29,7 @@ export const ConsentLevel = Object.freeze({
 });
 
 const META_PIXEL_ID = '766471166259284';
-const CLARITY_ID = 'vvrtw05a16';
+const CLARITY_ID = 'zj4hmojr48';
 
 const GRANTED = Object.freeze({
     analytics_storage: 'granted',
