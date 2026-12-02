@@ -1,6 +1,7 @@
 <script setup>
 import {getCustomerMessage, logRequestFailure} from "@/composables/api_utils.js";
 import BrandLogo from "@/components/BrandLogo.vue";
+import CookieSettingsLink from "@/components/CookieSettingsLink.vue";
 import ServiceStatusBanner from "@/components/ServiceStatusBanner.vue";
 import {onMounted, reactive, ref} from "vue";
 import {useI18n} from "vue-i18n";
@@ -271,6 +272,8 @@ function updateIsdCode(updated) {
                 </router-link>
               </p>
             </form>
+
+            <p class="mt-8 text-center"><CookieSettingsLink /></p>
           </div>
         </div>
       </div>

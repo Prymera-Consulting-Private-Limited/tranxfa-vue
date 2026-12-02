@@ -1,6 +1,7 @@
 <script setup>
 import {logRequestFailure} from "@/composables/api_utils.js";
 import BrandLogo from "@/components/BrandLogo.vue";
+import CookieSettingsLink from "@/components/CookieSettingsLink.vue";
 import {computed, onMounted, reactive, ref, watch} from "vue";
 import router from "@/router/index.js";
 import {usePasswordPolicyStore} from "@/stores/password_policy.js";
@@ -487,6 +488,8 @@ watch(
                 :to="{name: 'signIn'}"
               >{{ $t('auth.forgotPassword.signInInstead') }}</router-link>
             </p>
+
+            <p class="mt-6 text-center"><CookieSettingsLink /></p>
           </div>
         </div>
       </div>

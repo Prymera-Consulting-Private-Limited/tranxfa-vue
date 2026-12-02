@@ -7,27 +7,28 @@
  * website shows a small faint link. Spain's data protection authority expects
  * refusing to be as easy and as visible as accepting.
  */
-import {ref} from 'vue';
 import {ConsentLevel, chooseConsent, restoreConsent} from '@/consent.js';
+import {cookieBannerOpen} from '@/cookie_settings.js';
 
 // The page xenvia.eu's own banner links to.
 const POLICY_URL = 'https://xenvia.eu/legal/cookies';
 
 // Restoring runs once, as the app starts. A visitor who accepted within 90
-// days gets the Pixel and Clarity back without being asked. The banner shows
-// only when there is no choice to honour.
-const open = ref(restoreConsent() === null);
+// days gets the Pixel and Clarity back without being asked. The banner opens
+// by itself only when there is no choice to honour; "Configuración de cookies"
+// opens it after that (SD-2078).
+cookieBannerOpen.value = restoreConsent() === null;
 
 function decide(level) {
+  cookieBannerOpen.value = false;
   chooseConsent(level);
-  open.value = false;
 }
 </script>
 
 <template>
   <!-- z-10 keeps it under every dialog: the dialogs use z-10 or z-50 and are
        rendered after the app, so they paint over it. -->
-  <section v-if="open" :aria-label="$t('cookies.label')" class="fixed inset-x-0 bottom-0 z-10 bg-gray-900 px-4 py-3 text-sm/6 text-white/80 shadow-lg sm:px-6 print:hidden">
+  <section v-if="cookieBannerOpen":aria-label="$t('cookies.label')" class="fixed inset-x-0 bottom-0 z-10 bg-gray-900 px-4 py-3 text-sm/6 text-white/80 shadow-lg sm:px-6 print:hidden">
     <div class="mx-auto flex max-w-7xl flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <p>
         {{ $t('cookies.message') }}
