@@ -15,6 +15,11 @@
  *
  * Either choice holds for 90 days, then the banner asks again.
  *
+ * "Configuración de cookies" brings the banner back at any time (SD-2078).
+ * Choosing essentials after accepting withdraws consent: Google, the Pixel and
+ * Clarity are told, their cookies are cleared, and the page reloads, because a
+ * tag that has started cannot be unloaded.
+ *
  * The record lives in each site's own storage, so a choice made on xenvia.eu
  * does not carry over here.
  */
@@ -37,6 +42,18 @@ const GRANTED = Object.freeze({
     ad_user_data: 'granted',
     ad_personalization: 'granted',
 });
+
+const DENIED = Object.freeze({
+    analytics_storage: 'denied',
+    ad_storage: 'denied',
+    ad_user_data: 'denied',
+    ad_personalization: 'denied',
+});
+
+// The first-party cookies the three tags write: Google Analytics (_ga, _ga_<id>,
+// _gat, _gid), Google Ads (_gcl_*), the Pixel (_fbp, _fbc) and Clarity (_clck,
+// _clsk). Clarity deletes its own when told; Google and Meta do not.
+const TRACKING_COOKIES = [/^_ga/, /^_gid$/, /^_gcl_/, /^_fbp$/, /^_fbc$/, /^_clck$/, /^_clsk$/];
 
 /**
  * The visitor's choice, or null when there is none to honour: never asked,
@@ -74,12 +91,14 @@ export function storedConsent(now = Date.now()) {
 }
 
 /**
- * Records the visitor's choice and, for "all", starts the tags it allows.
+ * Records the visitor's choice. "all" starts the tags it allows; "essential"
+ * after "all" withdraws that consent and reloads the page.
  *
  * @param {'all'|'essential'} level
  * @param {Date} now
+ * @param {() => void} reload
  */
-export function chooseConsent(level, now = new Date()) {
+export function chooseConsent(level, now = new Date(), reload = () => window.location.reload()) {
     try {
         localStorage.setItem(CONSENT_KEY, JSON.stringify({level, timestamp: now.toISOString()}));
     } catch {
@@ -89,6 +108,8 @@ export function chooseConsent(level, now = new Date()) {
 
     if (level === ConsentLevel.ALL) {
         grantConsent();
+    } else if (granted) {
+        withdrawConsent(reload);
     }
 }
 
@@ -120,6 +141,45 @@ function grantConsent() {
     }
     loadMetaPixel();
     loadClarity();
+}
+
+// Each tag is told in its own documented words. Telling them is not enough:
+// Clarity carries on recording without cookies once denied, and the Pixel only
+// pauses, so the reload is what stops them. The stored "essential" means the
+// reloaded page starts neither.
+function withdrawConsent(reload) {
+    if (typeof window.gtag === 'function') {
+        window.gtag('consent', 'update', {...DENIED});
+    }
+    if (typeof window.fbq === 'function') {
+        window.fbq('consent', 'revoke');
+    }
+    if (typeof window.clarity === 'function') {
+        window.clarity('consentv2', {ad_Storage: 'denied', analytics_Storage: 'denied'});
+    }
+    clearTrackingCookies();
+    granted = false;
+    reload();
+}
+
+// Google and Meta write their cookies on the site's own domain (xenvia.eu) so
+// they reach every subdomain, so each one is cleared there as well as on this
+// host. A cookie is removed only by naming the domain it was set on.
+function clearTrackingCookies() {
+    const names = document.cookie
+        .split(';')
+        .map(part => part.split('=')[0].trim())
+        .filter(name => TRACKING_COOKIES.some(pattern => pattern.test(name)));
+
+    const labels = window.location.hostname.split('.');
+    const domains = labels.slice(0, -1).map((_, i) => labels.slice(i).join('.'));
+
+    for (const name of names) {
+        document.cookie = `${name}=; Max-Age=0; path=/`;
+        for (const domain of domains) {
+            document.cookie = `${name}=; Max-Age=0; path=/; domain=.${domain}`;
+        }
+    }
 }
 
 function loadScript(src) {
