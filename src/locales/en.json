@@ -81,7 +81,8 @@
     "message": "We use cookies to improve your experience.",
     "readPolicy": "Read policy",
     "essentialOnly": "Essential only",
-    "acceptAll": "Accept all"
+    "acceptAll": "Accept all",
+    "settings": "Cookie settings"
   },
   "transfer": {
     "payment": {

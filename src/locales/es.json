@@ -207,7 +207,8 @@
     "essentialOnly": "Solo esenciales",
     "label": "Aviso de cookies",
     "message": "Usamos cookies para mejorar tu experiencia.",
-    "readPolicy": "Leer política"
+    "readPolicy": "Leer política",
+    "settings": "Configuración de cookies"
   },
   "nav": {
     "accountVerification": "Verificación de cuenta",

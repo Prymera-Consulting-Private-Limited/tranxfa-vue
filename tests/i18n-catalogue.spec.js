@@ -13,6 +13,7 @@ const read = f => readFileSync(f, 'utf8');
 const MIGRATED = [
   'src/App.vue',
   'src/components/CookieBanner.vue',
+  'src/components/CookieSettingsLink.vue',
   'src/views/NotFoundView.vue',
   'src/views/SignInView.vue',
   'src/views/ForgotPasswordView.vue',

@@ -1,6 +1,7 @@
 <script setup>
 import {failureMessage, logRequestFailure} from "@/composables/api_utils.js";
 import BrandLogo from "@/components/BrandLogo.vue";
+import CookieSettingsLink from "@/components/CookieSettingsLink.vue";
 import {computed, onMounted, reactive, ref, watch} from "vue";
 import {useI18n} from "vue-i18n";
 import router from "@/router/index.js";
@@ -324,6 +325,8 @@ watch(
                 </span>
               </button>
             </form>
+
+            <p class="mt-8 text-center"><CookieSettingsLink /></p>
           </div>
         </div>
       </div>
