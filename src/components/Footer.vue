@@ -10,7 +10,9 @@ const year = new Date().getFullYear();
 <template>
   <footer class="print:hidden">
     <div class="mx-auto max-w-3xl px-4 sm:px-6 lg:max-w-7xl lg:px-8">
-      <div class="border-t border-gray-200 py-8 text-center text-sm/6 text-gray-500 sm:text-left"><span class="block sm:inline">{{ $t('account.copyright', {year: year, appName: appName}) }}</span> <span class="block sm:inline">{{ $t('account.poweredByRemitso') }}</span></div>
+      <!-- No "Powered by" line: each deployment is the brand's own app, and a
+           brand's customers should not see who built it (SD-1736). -->
+      <div class="border-t border-gray-200 py-8 text-center text-sm/6 text-gray-500 sm:text-left"><span class="block sm:inline">{{ $t('account.copyright', {year: year, appName: appName}) }}</span></div>
     </div>
   </footer>
 </template>
