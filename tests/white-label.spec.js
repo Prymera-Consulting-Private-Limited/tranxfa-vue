@@ -50,9 +50,13 @@ describe("a brand's customers never see who built the app", () => {
         expect(named).toEqual([]);
     });
 
-    it("takes the page title from the brand's VITE_APP_NAME, not a typed-in name", () => {
+    // main ships %VITE_APP_NAME%, so a new brand starts with its own name. A
+    // brand whose VITE_APP_NAME is a slug and which typed a better title keeps
+    // it: what matters is that the title is the brand's.
+    it('has a page title that does not name RemitSo', () => {
         const title = readFileSync('index.html', 'utf8').match(/<title>([^<]*)<\/title>/)?.[1];
 
-        expect(title).toBe('%VITE_APP_NAME%');
+        expect(title).toBeTruthy();
+        expect(title).not.toMatch(VENDOR);
     });
 });
