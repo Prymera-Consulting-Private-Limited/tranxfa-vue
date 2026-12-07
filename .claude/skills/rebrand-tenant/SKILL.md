@@ -103,9 +103,10 @@ brands had grown their own sizing inline (selamsend's header logo is `lg:h-20`,
 against the component's `h-8`); check before taking `main`'s version wholesale.
 
 The alt text comes from `VITE_APP_NAME`, falling back to `RemitSo`. Set that
-variable and the accessible name is right everywhere at once. The only other
-`RemitSo` strings left in `src/` are that fallback and the "Powered by RemitSo"
-line in `Footer.vue` - decide deliberately whether the brand keeps the latter.
+variable and the accessible name is right everywhere at once. It also gives
+the page its `<title>`. The only `RemitSo` strings left in `src/` are that
+fallback and the router's. There is no "Powered by RemitSo" line any more
+(SD-1736), and `tests/white-label.spec.js` fails if one comes back.
 
 ## 3a. Backgrounds - still hardcoded, and the live trap
 
@@ -146,7 +147,8 @@ remove five per-brand conflicts from four auth views.
 
 Per-brand, and a routine conflict source:
 
-- `<title>` — the brand name.
+- `<title>` — leave it as `%VITE_APP_NAME%`; Vite writes the brand name in at
+  build time. Without the variable the tab shows the placeholder itself.
 - `<link rel="icon">` — favicon path/type.
 - Google Analytics `G-…` measurement ID.
 - Microsoft Clarity project tag.
@@ -213,9 +215,9 @@ main brand colour.
 - [ ] Logo, light logo, both backgrounds, reset-password background, favicon replaced
 - [ ] Background **extensions** match what the views ask for (`.webp` for login/signup, `.png` for resetpassword) - the silent-wrong-background trap
 - [ ] Filenames unchanged; any logo resize done inside `BrandLogo.vue`, not at a call site
-- [ ] `index.html`: title, favicon, **new** analytics/Clarity/chat tags, old ones removed
+- [ ] `index.html`: favicon, **new** analytics/Clarity/chat tags, old ones removed; title left as `%VITE_APP_NAME%`
 - [ ] Volume Payments script removed if unused
-- [ ] `VITE_APP_NAME` set (drives every logo `alt`); `Footer.vue` "Powered by RemitSo" decided deliberately
+- [ ] `VITE_APP_NAME` set (drives every logo `alt` and the page title)
 - [ ] Brand env vars documented for the deployment
 - [ ] `git grep` for hardcoded palette colours is clean
 - [ ] Build + tests pass; five key screens eyeballed
