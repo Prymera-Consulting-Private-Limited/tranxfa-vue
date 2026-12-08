@@ -125,6 +125,7 @@
       "addsFeeAmount": "Adds {fee}",
       "availableFromAmount": "Available from {amount}",
       "onlyInMultiplesOf": "Only for amounts in multiples of {amount}",
+      "upToAmount": "Up to {amount}",
       "notAvailableForThisTransfer": "Not available for this transfer",
       "reviewConfirm": "Review & Confirm",
       "loading": "Loading...",
