@@ -53,6 +53,7 @@ const emit = defineEmits([
             <!-- The limit the amount misses, in the API's own rendering of it. -->
             <span v-if="refusals[method.id] === PaymentMethodRefusalType.BELOW_MINIMUM && method.minAmountCurrencyPrefixed" class="text-xs/5 text-gray-500">{{ $t('transfer.wizard.availableFromAmount', {amount: method.minAmountCurrencyPrefixed}) }}</span>
             <span v-else-if="refusals[method.id] === PaymentMethodRefusalType.NOT_A_MULTIPLE && method.amountMultiplierCurrencyPrefixed" class="text-xs/5 text-gray-500">{{ $t('transfer.wizard.onlyInMultiplesOf', {amount: method.amountMultiplierCurrencyPrefixed}) }}</span>
+            <span v-else-if="refusals[method.id] === PaymentMethodRefusalType.ABOVE_MAXIMUM && method.maxAmountCurrencyPrefixed" class="text-xs/5 text-gray-500">{{ $t('transfer.wizard.upToAmount', {amount: method.maxAmountCurrencyPrefixed}) }}</span>
             <span v-else-if="refusals[method.id]" class="text-xs/5 text-gray-500">{{ $t('transfer.wizard.notAvailableForThisTransfer') }}</span>
             <!-- Only a method that costs more than the base fee says so. -->
             <span v-else-if="method.hasFee" class="text-xs/5 text-gray-500">{{ $t('transfer.wizard.addsFeeAmount', {fee: method.feeCurrencyPrefixed}) }}</span>
