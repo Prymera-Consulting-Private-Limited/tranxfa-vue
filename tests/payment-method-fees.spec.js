@@ -315,7 +315,7 @@ describe('the wizard', () => {
 // that adds a method's fee to anything is how the 23.25 got on screen, so no
 // view or component may do arithmetic on these amounts or parse them to.
 describe('no amount is worked out in the browser', () => {
-    const AMOUNT = '\\b(fee|totalAmount|minAmount|amountMultiplier|methodFee)\\b';
+    const AMOUNT = '\\b(fee|totalAmount|minAmount|amountMultiplier|maxAmount|methodFee)\\b';
     const ARITHMETIC = [
         new RegExp(`(parseFloat|parseInt|Number)\\([^)]*${AMOUNT}`),
         new RegExp(`${AMOUNT}\\s*[-+*/%]\\s*[A-Za-z0-9_(]`),
