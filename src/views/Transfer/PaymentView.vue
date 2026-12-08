@@ -13,6 +13,7 @@ import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessu
 import Transaction from "@/models/transaction.js";
 import PaymentTransaction from "@/models/payment_transaction.js";
 import PaymentState from "@/enums/payment_state.js";
+import PaymentMethodRefusalType from "@/enums/payment_method_refusal_type.js";
 import router from "@/router/index.js";
 import ManualPayment from "@/components/Payment/ManualPayment.vue";
 import PagaPayment from "@/components/Payment/PagaPayment.vue";
@@ -72,6 +73,11 @@ const canAttemptPayment = computed(() => {
 const retryPaymentErrors = ref([]);
 const retryFailure = ref(null);
 
+// The transfer is above its way to pay's own maximum, set or lowered since it
+// was made (SD-2264). The way to pay cannot change on a transfer, so paying
+// again can only be refused again; a new transfer is the way on.
+const refusedAboveMaximum = ref(false);
+
 // An attempt only counts once the server has answered: a request that never
 // left the phone must not use up one of the three tries. A fourth attempt is
 // not sent at all; the watch below pauses the transfer instead.
@@ -87,15 +93,20 @@ const retryPayment = async (paymentData = null) => {
   isLoading.value = true;
   retryFailure.value = null;
   retryPaymentErrors.value = [];
+  refusedAboveMaximum.value = false;
   transactionUtils.retryPayment(props.id, paymentData).then((response) => {
     if (counts) {
       paymentAttempt.value++;
     }
     transaction.value.payment = PaymentTransaction.getInstance(response.data);
   }).catch(async (e) => {
-    if (e.response && counts) {
+    // Refused before anything was tried: the current payment is left as it
+    // was, so this is no attempt and must not bring the pause any nearer.
+    const aboveMaximum = e.response?.status === 412 && e.response.data?.type === PaymentMethodRefusalType.ABOVE_MAXIMUM;
+    if (e.response && counts && ! aboveMaximum) {
       paymentAttempt.value++;
     }
+    refusedAboveMaximum.value = aboveMaximum;
     if (e.response?.status === 422) {
       retryPaymentErrors.value = e.response.data.errors;
     } else if (isOutcomeUnknown(e)) {
@@ -158,7 +169,7 @@ const onCancelRefused = async (message) => {
 // on a cancelled or expired payment, which was a dead end before SD-1423.
 const PROVIDERS_WITH_RETRY_ON_FAILURE = new Set(['MONOOVA', 'VOLUME-PAYMENTS', 'APAYLO', 'PAY360', 'PAY-CROSS', 'FINCODE', 'CINET_PAY', 'BELMONEY-CARD', 'CHECKOUT-COM', 'WALLET']);
 const offerPayAgain = computed(() => {
-  if (! transaction.value?.canPayAgain) {
+  if (! transaction.value?.canPayAgain || refusedAboveMaximum.value) {
     return false;
   }
 
@@ -234,6 +245,7 @@ function closePaymentModal() {
                   </div>
                   <div v-else-if="transaction" class="text-center">
                     <InlineFailure :message="retryFailure" class="mb-4" />
+                    <router-link v-if="refusedAboveMaximum" :to="{name: 'dashboard'}" class="mb-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-brand-700 px-6 py-2.5 text-sm/6 font-semibold text-white hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('transfer.wizard.startANewTransfer') }}</router-link>
                     <ManualPayment :key="transaction.payment.id" v-on:paymentCancelled="onPaymentCancelled" v-on:cancelRefused="onCancelRefused" v-if="transaction.payment.paymentProvider.code === 'MANUAL-PAYMENT'" v-bind:transaction="transaction"  />
                     <PagaPayment :key="transaction.payment.id" v-if="transaction.payment.paymentProvider.code === 'PAGA'" v-bind:transaction="transaction"  />
                     <Monoova :key="transaction.payment.id" v-on:retryPayment="retryPayment" v-on:paymentCancelled="onPaymentCancelled" v-on:cancelRefused="onCancelRefused" v-if="transaction.payment.paymentProvider.code === 'MONOOVA'" v-bind:transaction="transaction"  />
