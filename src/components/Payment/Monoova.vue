@@ -41,14 +41,23 @@ const props = defineProps({
 // the socket carries the rest. Before this the component subscribed and did
 // nothing else, so a broadcast that arrived during the ~2.5s before the
 // subscription existed left the customer on a spinner until they refreshed.
+//
+// PENDING alone is not enough: the payment can reach it a few seconds before
+// its client_payment_account is attached, and no broadcast carries the account.
+// Treating that as ready stopped the polling and left the customer looking at
+// a heading with no bank details under it until they reloaded (seen on a
+// staging walk, 8 Dec 2026). So it keeps asking until the account is there.
 const transactionUtils = useTransactionUtils();
+
+const hasAccountToPayInto = () => props.transaction.payment.state.code === PaymentState.PENDING
+    && !! props.transaction.payment.clientPaymentAccount;
 
 // Cleared on unmount: a customer who closed the modal was pulled to the
 // transaction page seconds later.
 let onStateRedirectId = null;
 
 const {stopPolling, isSlow} = usePaymentWatch(props.transaction, {
-  isReady: () => props.transaction.payment.state.code === PaymentState.PENDING,
+  isReady: hasAccountToPayInto,
   isFinal: () => FINAL_STATES.includes(props.transaction.payment.state.code),
   onState: (code) => {
     if (code === PaymentState.AUTHORIZED || code === PaymentState.CAPTURED) {
@@ -125,7 +134,8 @@ onUnmounted(() => clearTimeout(onStateRedirectId));
 </script>
 
 <template>
-  <template v-if="transaction.payment.state.code === PaymentState.PENDING">
+  <!-- PENDING with no account yet falls through to the setting-up state below. -->
+  <template v-if="hasAccountToPayInto()">
     <div>
       <h2 class="text-lg font-semibold text-gray-900 mb-3 pr-10 text-left">{{ $t('payment.card.completeYourPayment') }}</h2>
       <p v-if="transaction.payment.clientPaymentAccount" class="text-base font-normal text-sm/6 text-gray-600 mb-3 text-left">{{ transaction.payment.clientPaymentAccount?.instruction }}</p>
