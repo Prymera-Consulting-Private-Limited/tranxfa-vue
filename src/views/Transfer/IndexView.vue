@@ -346,6 +346,9 @@ const recipientAddedOnQuote = async (recipient)  => {
 
 const preconditionFailedMessage = ref('');
 
+// Checkout refused the chosen way to pay as above its own maximum (SD-2264).
+const refusedAboveMaximum = ref(false);
+
 // The other payment holding the customer's deposit account, when a collision
 // is why the confirm was refused (SD-1261). The message says to pay or cancel
 // it; this is how they find it, whether it is a booking, a transfer or a load.
@@ -368,6 +371,7 @@ const confirmGeneralErrors = computed(() => fieldlessErrors(confirmFormErrors.va
 const confirmQuote = async () => {
   preconditionFailedMessage.value = '';
   heldBy.value = null;
+  refusedAboveMaximum.value = false;
   resumedAfterMfa.value = false;
   attemptStartedAt = Date.now();
   try {
@@ -459,11 +463,16 @@ const confirmQuote = async () => {
         await send({ type: 'SELECT_RECIPIENT' });
       } else if (Object.values(PaymentMethodRefusalType).includes(error.response.data.type)) {
         // This way to pay cannot take this transfer: below the method's
-        // smallest amount, off its multiple, or no longer offered. The message
-        // names the limit already (SD-1774), so it stands alone; the method is
-        // greyed out so the same refusal cannot be asked for twice.
+        // smallest amount, off its multiple, above its own maximum, or no
+        // longer offered. The message names the limit already (SD-1774,
+        // SD-2264), so it stands alone; the method is greyed out so the same
+        // refusal cannot be asked for twice, and the other ways to pay stay on
+        // this step.
         isStepProcessing.value = false;
         preconditionFailedMessage.value = error.response.data.message || t('transfer.wizard.weCouldNotConfirm');
+        // The amount cannot change inside a transfer, so sending less this way
+        // means a new one; the message tells the customer they may.
+        refusedAboveMaximum.value = error.response.data.type === PaymentMethodRefusalType.ABOVE_MAXIMUM;
         if (paymentMethod.value) {
           refusedMethods.value = {...refusedMethods.value, [paymentMethod.value.id]: error.response.data.type};
           paymentMethod.value = null;
@@ -792,6 +801,7 @@ const canContinue = computed(() => {
                           <p class="text-sm/6 text-warning-700">{{ preconditionFailedMessage }}</p>
                           <ReleaseHeldPayment :holder="heldBy" class="mt-3" @released="heldPaymentReleased" />
                           <HeldByAction :holder="heldBy" class="mt-3" />
+                          <router-link v-if="refusedAboveMaximum" :to="{name: 'dashboard'}" class="mt-3 inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-4 text-sm/6 font-semibold text-gray-700 hover:bg-gray-50">{{ $t('transfer.wizard.startANewTransfer') }}</router-link>
                         </div>
                       </div>
                     </div>
