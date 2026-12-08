@@ -1,19 +1,27 @@
 import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
 import {flushPromises, mount} from "@vue/test-utils";
+import {reactive} from "vue";
 import axios from "axios";
 import Monoova from "@/components/Payment/Monoova.vue";
 import Transaction from "@/models/transaction.js";
 import {installFakeEcho, makeTransactionPayload, modalStubs} from "./helpers.js";
+import {fixture} from "./fixtures.js";
 
 vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn()}}));
 vi.mock('@/router/index.js', () => ({default: {push: vi.fn()}}));
 
 const stubs = {...modalStubs, ClientPaymentAccount: true, UseClipboard: true};
 
-const payload = state => {
+// A PENDING Monoova payment carries the account the customer pays into, as the
+// captured one does. withAccount: false is the few seconds after PENDING and
+// before the backend attaches it.
+const payload = (state, {withAccount = state === 'PENDING'} = {}) => {
     const p = makeTransactionPayload({stateCode: state, providerCode: 'MONOOVA'});
     p.payment.state.code = state;
     p.payment.shared_reference = 'REF-1';
+    if (withAccount) {
+        p.payment.client_payment_account = fixture('transaction-detail-payment-pending-account').payment.client_payment_account;
+    }
     return p;
 };
 
@@ -120,6 +128,39 @@ describe('a payment page that misses the broadcast', () => {
         await flushPromises();
 
         expect(axios.get.mock.calls.length, 'kept polling after it was ready').toBe(atReady);
+    });
+
+    // The payment can reach PENDING a few seconds before its account is
+    // attached, and no broadcast carries the account. Counting that as ready
+    // stopped the polling and left a heading with no bank details under it
+    // until the customer reloaded (seen on a staging walk, 8 Dec 2026).
+    it('keeps asking while PENDING has no account yet, and shows the account once it arrives', async () => {
+        vi.useFakeTimers();
+        axios.get.mockResolvedValue({data: payload('PENDING', {withAccount: false})});
+
+        // Reactive, as PaymentView's ref makes it, so the screen follows the poll.
+        const transaction = reactive(Transaction.getInstance(payload('PENDING', {withAccount: false})));
+        const wrapper = mount(Monoova, {props: {transaction}, global: {stubs}});
+        await flushPromises();
+
+        expect(wrapper.text(), 'a heading with nothing to pay into').not.toContain('Complete your payment');
+        expect(wrapper.text()).toContain('Please wait while we are setting up the payment.');
+
+        await vi.advanceTimersByTimeAsync(6_000);
+        await flushPromises();
+        expect(axios.get.mock.calls.length, 'stopped asking before the account arrived').toBeGreaterThan(1);
+
+        axios.get.mockResolvedValue({data: payload('PENDING')});
+        await vi.advanceTimersByTimeAsync(6_000);
+        await flushPromises();
+
+        expect(wrapper.text()).toContain('Complete your payment');
+        expect(wrapper.findComponent({name: 'ClientPaymentAccount'}).exists(), 'no account details shown').toBe(true);
+
+        const atReady = axios.get.mock.calls.length;
+        await vi.advanceTimersByTimeAsync(30_000);
+        await flushPromises();
+        expect(axios.get.mock.calls.length, 'kept polling after the account arrived').toBe(atReady);
     });
 
     // The old code cancelled the interval but not the request already in flight,
