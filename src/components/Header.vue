@@ -89,7 +89,8 @@ onMounted(async () => {
         <!-- Logo -->
         <div class="absolute left-0 shrink-0 lg:static">
           <a href="#">
-            <BrandLogo variant="default" size="header" />
+            <BrandLogo variant="light" size="header" class="print:hidden" />
+            <BrandLogo variant="default" size="header" class="hidden print:block" />
           </a>
         </div>
 
