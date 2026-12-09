@@ -340,3 +340,39 @@ grep -E "Tests |Test Files|Unhandled" "$SCRATCH/test.log"
 failed run, whatever the count says.
 
 **Status:** open — adopted during SD-1269; to be confirmed on the next ticket.
+
+---
+
+## PM-011 — A comment explaining a fix was served to every customer
+
+**What happened:** SD-1736 removed the vendor's name from everything a brand's
+customers see. To explain the new `<title>%VITE_APP_NAME%</title>`, the change
+put an HTML comment above it in `index.html`. The comment named the vendor and
+said six brands had shipped its title. The guard written for the ticket checked
+the title, the templates and the catalogues, and it passed. Vite serves
+`index.html` with its comments, so the comment reached the page source of four
+staging sites, among them the site of the client who had asked for the name to
+go. It was found two days later, on 9 Dec 2026, by reading the served page
+before closing the ticket.
+
+**Root cause:** a comment was taken to be invisible everywhere because it is
+invisible in a template. Vue's compiler drops template comments from a
+production build, and the guard's template arm strips them for that reason.
+`index.html` is not compiled that way, and nothing in the guard or the review
+told the two apart.
+
+**Cost or risk:** the leak the ticket existed to remove, in the page source of
+the client who raised it. The comment also told any reader that the app serves
+several brands.
+
+**SOP:**
+1. A comment in `index.html`, or in anything under `public/`, is copy a
+   customer can read. Explain such a change in the commit message or the spec,
+   not in the served file.
+2. A guard for "customers never see X" reads a served file whole, comments
+   included, unless it names the build step that removes them.
+   `tests/white-label.spec.js` now reads all of `index.html`.
+3. Before closing a ticket about what customers see, read the live page source
+   (`curl` the page and the bundle it loads), not only the page as rendered.
+
+**Status:** open — adopted on 9 Dec 2026, during SD-1736.
