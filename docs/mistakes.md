@@ -376,3 +376,32 @@ several brands.
    (`curl` the page and the bundle it loads), not only the page as rendered.
 
 **Status:** open — adopted on 9 Dec 2026, during SD-1736.
+
+---
+
+## PM-012 — A push re-created a branch GitHub had just deleted
+
+**What happened:** on 9 Dec 2026 a fix was pushed to the head branches of two
+open production promotions, so neither would ship the comment PM-011 describes.
+One of them had been merged 42 seconds after main's fix, and GitHub had deleted
+its branch. The push re-created that branch with the fix on top. The check made
+before pushing compared the new commit's parent with `origin/<branch>`, and that
+ref still pointed at the old head: `git fetch` without `--prune` keeps a
+remote-tracking ref after the branch is gone. That brand's production served
+the comment for about five minutes. The re-created branch was deleted, and the
+fix went out as its own pull request.
+
+**Root cause:** a stale remote-tracking ref looked like a live branch, and
+nothing asked GitHub whether the pull request was still open.
+
+**Cost or risk:** a deploy went out without a fix it was believed to carry, and
+a stray branch could have been opened as a second promotion.
+
+**SOP:** before pushing to an existing pull request's head branch:
+1. `git fetch --prune origin`, then compare against
+   `git ls-remote origin refs/heads/<branch>`, not the cached ref.
+2. `gh pr view <n> --json state -q .state` must print `OPEN`.
+3. If it merged in the meantime, ship the change as its own pull request,
+   from a new branch cut from the base branch's tip.
+
+**Status:** open — adopted on 9 Dec 2026, during SD-1736.
