@@ -8,10 +8,10 @@ import {readdirSync, readFileSync} from 'node:fs';
 // client asked for it gone before going live.
 //
 // This reads what a customer can see: the copy catalogues, the templates and the
-// page title. It cannot see the two script fallbacks (`VITE_APP_NAME ||
-// 'RemitSo'` in BrandLogo.vue and the router), which only show on a deployment
-// that has not set VITE_APP_NAME. Every live brand had it set on 7 Dec 2026;
-// setting it is on the rebrand checklist.
+// whole of index.html, page title included. It cannot see the two script
+// fallbacks (`VITE_APP_NAME || 'RemitSo'` in BrandLogo.vue and the router),
+// which only show on a deployment that has not set VITE_APP_NAME. Every live
+// brand had it set on 7 Dec 2026; setting it is on the rebrand checklist.
 const VENDOR = /remit\s*so/i;
 
 const filesUnder = (dir, extension) => readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
@@ -58,5 +58,13 @@ describe("a brand's customers never see who built the app", () => {
 
         expect(title).toBeTruthy();
         expect(title).not.toMatch(VENDOR);
+    });
+
+    // Unlike a template, index.html is served as written: Vite keeps its
+    // comments, and anyone who views the page source reads them. The comment
+    // that explained the title above named RemitSo and was served on four
+    // brands until 9 Dec 2026.
+    it('has no comment or tag in index.html naming RemitSo', () => {
+        expect(readFileSync('index.html', 'utf8')).not.toMatch(VENDOR);
     });
 });
