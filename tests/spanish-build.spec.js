@@ -97,6 +97,7 @@ describe('the Spanish build', () => {
     expect(t('account.recipientGets2')).toBe('El beneficiario recibe');
     expect(t('calculator.rateBeforeCouponCode', {code: 'BIENVENIDA'}))
       .toBe('Tipo de cambio antes del cupón BIENVENIDA');
+    expect(t('transfer.wizard.checkCode')).toBe('Aplicar código');
   });
 
   // Found by the client while validating SD-2059 on staging (20 Nov 2026): the
