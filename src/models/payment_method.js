@@ -81,6 +81,22 @@ class PaymentMethod {
     amountMultiplierCurrencyPrefixed = null;
 
     /**
+     * The most the customer can send this way, as a decimal string measured on
+     * the amount sent; null where none is set (console 2026.12.2, SD-2264). It
+     * comes from the payment interface checkout will pay through, so it can sit
+     * below the quote's own limit: a card capped under bank transfer. Confirm
+     * Quote refuses more with a 412 payment_method_maximum.
+     *
+     * @type {String|null}
+     */
+    maxAmount = null;
+
+    /**
+     * @type {String|null}
+     */
+    maxAmountCurrencyPrefixed = null;
+
+    /**
      * @type {PaymentProvider[]}
      */
     providers = [];
@@ -109,6 +125,8 @@ class PaymentMethod {
         paymentMethod.minAmountCurrencyPrefixed = data.min_amount_currency_prefixed ?? null;
         paymentMethod.amountMultiplier = data.amount_multiplier ?? null;
         paymentMethod.amountMultiplierCurrencyPrefixed = data.amount_multiplier_currency_prefixed ?? null;
+        paymentMethod.maxAmount = data.max_amount ?? null;
+        paymentMethod.maxAmountCurrencyPrefixed = data.max_amount_currency_prefixed ?? null;
         if (data.providers?.length > 0) {
             paymentMethod.providers = data.providers.map((provider) => {
                 return PaymentProvider.getInstance(provider);

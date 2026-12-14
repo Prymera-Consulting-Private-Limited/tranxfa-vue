@@ -340,3 +340,68 @@ grep -E "Tests |Test Files|Unhandled" "$SCRATCH/test.log"
 failed run, whatever the count says.
 
 **Status:** open — adopted during SD-1269; to be confirmed on the next ticket.
+
+---
+
+## PM-011 — A comment explaining a fix was served to every customer
+
+**What happened:** SD-1736 removed the vendor's name from everything a brand's
+customers see. To explain the new `<title>%VITE_APP_NAME%</title>`, the change
+put an HTML comment above it in `index.html`. The comment named the vendor and
+said six brands had shipped its title. The guard written for the ticket checked
+the title, the templates and the catalogues, and it passed. Vite serves
+`index.html` with its comments, so the comment reached the page source of four
+staging sites, among them the site of the client who had asked for the name to
+go. It was found two days later, on 9 Dec 2026, by reading the served page
+before closing the ticket.
+
+**Root cause:** a comment was taken to be invisible everywhere because it is
+invisible in a template. Vue's compiler drops template comments from a
+production build, and the guard's template arm strips them for that reason.
+`index.html` is not compiled that way, and nothing in the guard or the review
+told the two apart.
+
+**Cost or risk:** the leak the ticket existed to remove, in the page source of
+the client who raised it. The comment also told any reader that the app serves
+several brands.
+
+**SOP:**
+1. A comment in `index.html`, or in anything under `public/`, is copy a
+   customer can read. Explain such a change in the commit message or the spec,
+   not in the served file.
+2. A guard for "customers never see X" reads a served file whole, comments
+   included, unless it names the build step that removes them.
+   `tests/white-label.spec.js` now reads all of `index.html`.
+3. Before closing a ticket about what customers see, read the live page source
+   (`curl` the page and the bundle it loads), not only the page as rendered.
+
+**Status:** open — adopted on 9 Dec 2026, during SD-1736.
+
+---
+
+## PM-012 — A push re-created a branch GitHub had just deleted
+
+**What happened:** on 9 Dec 2026 a fix was pushed to the head branches of two
+open production promotions, so neither would ship the comment PM-011 describes.
+One of them had been merged 42 seconds after main's fix, and GitHub had deleted
+its branch. The push re-created that branch with the fix on top. The check made
+before pushing compared the new commit's parent with `origin/<branch>`, and that
+ref still pointed at the old head: `git fetch` without `--prune` keeps a
+remote-tracking ref after the branch is gone. That brand's production served
+the comment for about five minutes. The re-created branch was deleted, and the
+fix went out as its own pull request.
+
+**Root cause:** a stale remote-tracking ref looked like a live branch, and
+nothing asked GitHub whether the pull request was still open.
+
+**Cost or risk:** a deploy went out without a fix it was believed to carry, and
+a stray branch could have been opened as a second promotion.
+
+**SOP:** before pushing to an existing pull request's head branch:
+1. `git fetch --prune origin`, then compare against
+   `git ls-remote origin refs/heads/<branch>`, not the cached ref.
+2. `gh pr view <n> --json state -q .state` must print `OPEN`.
+3. If it merged in the meantime, ship the change as its own pull request,
+   from a new branch cut from the base branch's tip.
+
+**Status:** open — adopted on 9 Dec 2026, during SD-1736.

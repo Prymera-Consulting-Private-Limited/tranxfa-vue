@@ -20,6 +20,7 @@ const MIGRATED = [
   'src/components/Calculator.vue',
   'src/components/Payment/BelmoneyCard.vue',
   'src/components/Payment/CheckoutCom.vue',
+  'src/components/Payment/TillPayments.vue',
   'src/views/Transfer/IndexView.vue',
   'src/views/Transfer/PaymentView.vue',
   'src/views/Transfer/PaymentCallbackView.vue',

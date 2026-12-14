@@ -4,10 +4,12 @@ import PaymentMethodRefusalType from "@/enums/payment_method_refusal_type.js";
  * Whether a saved quote's amount meets what the fee rule asks of one way to
  * pay, checked the way Confirm Quote checks it (SD-1774): the amount sent,
  * which is the quote's local_amount, must be at least min_amount and a whole
- * multiple of amount_multiplier. A method the amount does not meet is greyed
- * out rather than offered and then refused.
+ * multiple of amount_multiplier. From 2026.12.2 it must also be no more than
+ * max_amount, the method's own maximum, which checkout tests after the other
+ * two (SD-2264). A method the amount does not meet is greyed out rather than
+ * offered and then refused.
  *
- * All three arrive as decimal strings in the payment currency, so they are
+ * All four arrive as decimal strings in the payment currency, so they are
  * compared as whole minor units, never as floats: a multiple of 5.00 is a
  * question about cents, and 0.1 + 0.2 is not 0.3.
  *
@@ -24,7 +26,7 @@ export function getMethodRefusal(method, amountSent) {
         return null;
     }
 
-    const places = Math.max(...[amountSent, method.minAmount, method.amountMultiplier].map(getDecimalPlaces));
+    const places = Math.max(...[amountSent, method.minAmount, method.amountMultiplier, method.maxAmount].map(getDecimalPlaces));
     const sent = toMinorUnits(amountSent, places);
 
     if (Number.isNaN(sent)) {
@@ -41,6 +43,11 @@ export function getMethodRefusal(method, amountSent) {
         if (step > 0 && sent % step !== 0) {
             return PaymentMethodRefusalType.NOT_A_MULTIPLE;
         }
+    }
+
+    // The maximum itself is allowed: checkout refuses only what is above it.
+    if (method.maxAmount !== null && method.maxAmount !== undefined && sent > toMinorUnits(method.maxAmount, places)) {
+        return PaymentMethodRefusalType.ABOVE_MAXIMUM;
     }
 
     return null;

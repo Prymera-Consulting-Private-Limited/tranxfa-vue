@@ -12,6 +12,7 @@ import {computed, onMounted, onUnmounted, ref, watchEffect} from "vue";
 import { Dialog, DialogPanel, TransitionChild, TransitionRoot } from '@headlessui/vue'
 import Transaction from "@/models/transaction.js";
 import PaymentState from "@/enums/payment_state.js";
+import PaymentMethodRefusalType from "@/enums/payment_method_refusal_type.js";
 import PaymentTransactionState from "@/models/payment_transaction_state.js";
 import Failed from "@/components/Payment/State/Failed.vue";
 import Processing from "@/components/Payment/State/Processing.vue";
@@ -138,6 +139,10 @@ onUnmounted(async () => {
 
 const retryFailure = ref(null);
 
+// Above its way to pay's own maximum (SD-2264): this transfer cannot be paid
+// that way again, and the way to pay cannot change on it.
+const refusedAboveMaximum = ref(false);
+
 const retryPayment = async () => {
   isLoading.value = true;
   retryFailure.value = null;
@@ -146,6 +151,7 @@ const retryPayment = async () => {
   }).catch((e) => {
     logRequestFailure(e, 'retry-payment');
     retryFailure.value = failureMessage(e, t('transfer.wizard.weCouldntStartA'));
+    refusedAboveMaximum.value = e.response?.status === 412 && e.response.data?.type === PaymentMethodRefusalType.ABOVE_MAXIMUM;
   }).finally(() => {
     isLoading.value = false;
   });
@@ -198,7 +204,8 @@ function closePaymentModal() {
                     <Failed class="-mt-20" />
                     <h2 class="text-2xl font-semibold text-danger-600 mb-5 -mt-10">{{ $t('transfer.payment.paymentFailed') }}</h2>
                     <p class="text-base text-danger-600">{{ $t('transfer.payment.weCouldntTakeYourPayment') }}</p>
-                    <button @click="retryPayment" class="mt-5 px-4 md:px-6 lg:px-8 bg-brand-700 text-white text-center py-2.5 rounded-xl font-medium hover:bg-brand-800 transition cursor-pointer text-sm/6 outline-none ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('transfer.payment.tryThePaymentAgain') }}</button>
+                    <router-link v-if="refusedAboveMaximum" :to="{name: 'dashboard'}" class="mt-5 inline-flex min-h-11 items-center justify-center px-4 md:px-6 lg:px-8 bg-brand-700 text-white py-2.5 rounded-xl font-medium hover:bg-brand-800 text-sm/6 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('transfer.wizard.startANewTransfer') }}</router-link>
+                    <button v-else @click="retryPayment" class="mt-5 px-4 md:px-6 lg:px-8 bg-brand-700 text-white text-center py-2.5 rounded-xl font-medium hover:bg-brand-800 transition cursor-pointer text-sm/6 outline-none ring-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('transfer.payment.tryThePaymentAgain') }}</button>
                     <InlineFailure :message="retryFailure" />
                   </template>
 
