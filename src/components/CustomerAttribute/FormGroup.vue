@@ -27,6 +27,12 @@ defineProps({
     type: Object,
     required: false,
   },
+  // Only the plain text fields take one; see TextInput.
+  filledValue: {
+    type: Object,
+    required: false,
+    default: null,
+  },
 });
 
 const emit = defineEmits(['customer:attribute:updated', 'customer:occupation:updated', 'customer:earning:updated']);
@@ -90,6 +96,7 @@ const notifyOccupationUpdated = (attr, value) => {
   />
   <TextInput
       v-else v-bind:attr="attr"
+      v-bind:filledValue="filledValue"
       v-on:customer:attribute:updated="notifyAttributeUpdated"
       :id="attr.attribute"
       class="block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none"
