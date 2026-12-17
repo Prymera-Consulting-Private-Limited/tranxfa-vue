@@ -10,6 +10,9 @@ import Spinner from "@/components/Spinner.vue";
 import {computed, onMounted, reactive, ref, watchEffect} from "vue";
 import {useCustomerStore} from "@/stores/customer.js";
 import {useCustomerUtils} from "@/composables/customer_utils.js";
+import AddressAutocomplete from "@/components/CustomerAttribute/AddressAutocomplete.vue";
+import CustomerAttributeCategory from "@/enums/customer_attribute_category.js";
+import {addressAutocompleteEnabled} from "@/feature_flags.js";
 
 const customerStore = useCustomerStore()
 const customerUtils = useCustomerUtils()
@@ -99,6 +102,39 @@ const attributes = computed(() => {
   }).filter((attr) => categories.includes(attr.category));
 })
 
+// Address search lives here rather than on the onboarding screen because this
+// form is also what the transfer wizard and settings show for an address, and
+// all three should behave alike. A deployment without a Google key gets none.
+const offersAddressSearch = computed(() => {
+  return addressAutocompleteEnabled()
+      && props.categories.split(',').includes(CustomerAttributeCategory.ADDRESS)
+      && attributes.value.length > 0;
+})
+
+const addressRegionCode = computed(() => customer.data?.country?.iso2Alpha ?? null);
+
+const addressCountryName = computed(() => customer.data?.country?.commonName ?? null);
+
+// The backend names its own fields ("State", "Province", "Postcode"), so the
+// search box reports what it filled in the same words the fields below use.
+const addressFieldLabels = computed(() => {
+  return Object.fromEntries(attributes.value.map(attr => [attr.attribute, attr.label]));
+});
+
+const filled = reactive({});
+
+// Goes through the inputs rather than writing form.data directly, so what is
+// saved is always what the customer can see in the fields.
+const fillAddress = (address) => {
+  const present = new Set(attributes.value.map(attr => attr.attribute));
+
+  for (const [attribute, value] of Object.entries(address.toAttributes())) {
+    if (present.has(attribute)) {
+      filled[attribute] = {value};
+    }
+  }
+}
+
 const updateFormData = (attr, value) => {
   form.data[attr.attribute] = value;
 }
@@ -132,8 +168,16 @@ watchEffect(() => {
     </div>
   </template>
   <form v-else @submit.prevent="update" class="space-y-6">
+    <AddressAutocomplete
+        v-if="offersAddressSearch"
+        v-bind:regionCode="addressRegionCode"
+        v-bind:countryName="addressCountryName"
+        v-bind:fieldLabels="addressFieldLabels"
+        v-on:customer:address:selected="fillAddress"
+    />
     <div v-for="attribute in attributes" :key="attribute.attribute">
       <FormGroup
+          v-bind:filledValue="filled[attribute.attribute] ?? null"
           v-on:customer:attribute:updated="updateFormData"
           v-on:customer:occupation:updated="updateFormDataOccupation"
           v-bind:attr="attribute"
