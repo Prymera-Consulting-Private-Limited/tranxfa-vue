@@ -221,17 +221,27 @@ event contract and the lifecycle traps.
 
 ## Realtime
 
-Laravel Echo is a **global** (`window.Echo`), configured in `main.js`. It is
-Reverb when `VITE_APP_ENV === 'local'`, Pusher otherwise.
+Laravel Echo is a **global** (`window.Echo`), configured in `main.js` from
+`src/realtime.js`. It is Reverb when `VITE_APP_ENV === 'local'`, Pusher
+otherwise.
 
-Every `Echo.channel(...)` in `onMounted` **must** have a matching
-`Echo.leaveChannel(...)` in `onUnmounted`. Channels in use:
+**Subscribe through `customerChannel()` and leave through
+`leaveCustomerChannel()`** (`src/realtime.js`), never through `Echo.channel` or
+`Echo.private` directly; `tests/realtime.spec.js` fails if a screen does. From
+console 2026.12.6 (SD-1295) the API sends these events on private channels only
+and authorises each subscription at `POST /client/v1/broadcasting/auth`. The
+helpers subscribe privately once `VITE_BROADCAST_AUTH_ENDPOINT` is set, and
+publicly until then.
+
+Every subscription in `onMounted` **must** have its leave in `onUnmounted`.
+Channels in use:
 
 - `client-customer.{customerId}` — `CustomerDocumentUploaded`,
   `CustomerDocumentProcessing`, `CustomerDocumentApproved`,
-  `CustomerDocumentRejected`
+  `CustomerDocumentRejected`, `WalletBalanceChanged`
 - `client-payment.{paymentId}` — `PaymentTransactionStateUpdated`
 - `client-transaction.{transactionId}` — transaction state updates
+- `client-service-order.{orderId}` — `.booking.confirmed`, `.booking.failed`
 
 Websockets should be an optimisation, never the only path. All ten payment
 components pair `channel` with `leaveChannel`, but only five also poll
