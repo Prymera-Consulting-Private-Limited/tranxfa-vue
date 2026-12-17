@@ -13,6 +13,7 @@ import {MFA_REQUIRED_TYPE} from "@/composables/checkout_safety.js";
 import {installErrorHandling} from "@/error_handling.js";
 import {installDropdownEscapeGuard} from "@/dropdown_escape.js";
 import {startServiceStatusWatch} from "@/composables/service_status.js";
+import {pusherEchoOptions} from "@/realtime.js";
 import axios from "axios";
 
 import Echo from 'laravel-echo';
@@ -103,13 +104,7 @@ if (isLocal) {
         }
     });
 } else {
-    window.Echo = new Echo({
-        broadcaster: 'pusher',
-        key: import.meta.env?.VITE_PUSHER_APP_KEY,
-        host: import.meta.env?.VITE_PUSHER_HOST,
-        cluster: import.meta.env?.VITE_PUSHER_APP_CLUSTER,
-        forceTLS: true
-    });
+    window.Echo = new Echo(pusherEchoOptions(import.meta.env, axios));
 }
 
 
