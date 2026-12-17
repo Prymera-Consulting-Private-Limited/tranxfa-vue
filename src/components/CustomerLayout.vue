@@ -1,5 +1,6 @@
 <script setup>
 import Footer from "@/components/Footer.vue";
+import {customerChannel, leaveCustomerChannel} from "@/realtime.js";
 import Header from "@/components/Header.vue";
 import {useCustomerStore} from "@/stores/customer.js";
 import {onMounted, onUnmounted} from "vue";
@@ -48,7 +49,7 @@ onMounted(async () => {
     walletUtils.probe();
   }
   if (customer.data?.id) {
-    Echo.channel(`client-customer.${customer.data?.id}`)
+    customerChannel(`client-customer.${customer.data?.id}`)
         .listen('CustomerDocumentUploaded', (e) => {
           customerUtils.refresh();
         }).listen('CustomerDocumentProcessing', (e) => {
@@ -103,7 +104,7 @@ onMounted(async () => {
 
 onUnmounted(async () => {
   if (customer.data?.id) {
-    Echo.leaveChannel(`client-customer.${customer.data?.id}`);
+    leaveCustomerChannel(`client-customer.${customer.data?.id}`);
   }
 })
 </script>
