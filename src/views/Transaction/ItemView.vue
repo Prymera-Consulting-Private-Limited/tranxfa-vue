@@ -20,6 +20,7 @@ import router from "@/router/index.js";
 import LoadFailurePanel from "@/components/LoadFailurePanel.vue";
 import {useCustomerStore} from "@/stores/customer.js";
 import {getCustomerMessage} from "@/composables/api_utils.js";
+import {customerChannel, leaveCustomerChannel} from "@/realtime.js";
 import {Dialog, DialogPanel, TransitionChild, TransitionRoot} from "@headlessui/vue";
 import ManualPayment from "@/components/Payment/ManualPayment.vue";
 import PagaPayment from "@/components/Payment/PagaPayment.vue";
@@ -81,7 +82,7 @@ onMounted(async () => {
   if (! transaction.data) {
     return;
   }
-  Echo.channel(`client-transaction.${transaction.data.id}`)
+  customerChannel(`client-transaction.${transaction.data.id}`)
       .listen('TransactionStateUpdated', (e) => {
         getTransaction();
       });
@@ -91,7 +92,7 @@ onUnmounted(async () => {
   if (! transaction.data) {
     return;
   }
-  Echo.leaveChannel(`client-transaction.${transaction.data.id}`);
+  leaveCustomerChannel(`client-transaction.${transaction.data.id}`);
 })
 
 const isShowPaymentAccountModalOpen = ref(false);
