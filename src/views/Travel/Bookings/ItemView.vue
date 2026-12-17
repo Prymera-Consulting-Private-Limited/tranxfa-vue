@@ -20,6 +20,7 @@ import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils
 import {CONFIRMATION_POLL_MS, useOrderUtils} from '@/composables/travel/order_utils.js';
 import {getGuestBreakdown, getIncludedNote, getPriceLines, getStayLabel} from '@/composables/travel/hotels/hotel_utils.js';
 import {ChevronLeftIcon, ExclamationTriangleIcon, MapPinIcon} from '@heroicons/vue/24/outline';
+import {customerChannel, leaveCustomerChannel} from '@/realtime.js';
 
 const props = defineProps({
   orderId: {
@@ -102,6 +103,10 @@ function schedulePoll() {
 // The event carries only what the wait needs, so it is treated as a signal to
 // re-read rather than as data to render — that way the socket can never become a
 // second version of the booking that disagrees with the endpoint.
+//
+// The API sends these on `private-client-service-order.{id}`. This page asked
+// for `service-order.{id}`, which nothing sends on, so until SD-2391 no booking
+// event ever reached it and the poll did all the work.
 let subscribedOrderId = null;
 
 function subscribeToConfirmation() {
@@ -112,7 +117,7 @@ function subscribeToConfirmation() {
   unsubscribeFromConfirmation();
   subscribedOrderId = props.orderId;
 
-  Echo.private(`service-order.${subscribedOrderId}`)
+  customerChannel(`client-service-order.${subscribedOrderId}`)
       .listen('.booking.confirmed', () => load({quiet: true}))
       .listen('.booking.failed', () => load({quiet: true}));
 }
@@ -122,7 +127,7 @@ function unsubscribeFromConfirmation() {
     return;
   }
 
-  Echo.leave(`service-order.${subscribedOrderId}`);
+  leaveCustomerChannel(`client-service-order.${subscribedOrderId}`);
   subscribedOrderId = null;
 }
 
