@@ -269,6 +269,26 @@ describe('the booking page', () => {
         expect(text).toContain('What you paid for');
     });
 
+    // SD-2391. The API sends the hotel's answer on
+    // private-client-service-order.{id}. The page asked for service-order.{id},
+    // which nothing sends on, so only the poll ever moved it.
+    it('listens where the API sends the hotel\'s answer', async () => {
+        const listeners = installFakeEcho();
+        const data = fixture('travel-order-view-awaiting-hotel');
+        const wrapper = await bookingPage(data);
+        axios.get.mockClear();
+
+        listeners[`client-service-order.${data.id}:.booking.confirmed`]();
+        await flushPromises();
+
+        expect(axios.get).toHaveBeenCalledTimes(1);
+        expect(listeners[`client-service-order.${data.id}:.booking.failed`]).toBeTypeOf('function');
+        expect(Object.keys(listeners).filter(key => key.startsWith('service-order.'))).toEqual([]);
+
+        wrapper.unmount();
+        expect(globalThis.Echo.leave).toHaveBeenCalledWith(`client-service-order.${data.id}`);
+    });
+
     it('says what it is waiting on while the hotel has not answered', async () => {
         const wrapper = await bookingPage(fixture('travel-order-view-awaiting-hotel'));
         const text = wrapper.text();
