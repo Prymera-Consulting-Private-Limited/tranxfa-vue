@@ -51,6 +51,41 @@ export function loadScript(src, options = {}) {
     return promise;
 }
 
+export const GOOGLE_MAPS_URL = 'https://maps.googleapis.com/maps/api/js';
+
+const GOOGLE_MAPS_CALLBACK = '__onGoogleMapsReady';
+
+let googleMaps = null;
+
+/**
+ * Loads the Maps JavaScript API bootstrap. Libraries are then pulled with
+ * google.maps.importLibrary, so only the address screens pay for Places.
+ *
+ * Readiness comes from Google's callback, not the script's load event: with
+ * loading=async the tag loads first and importLibrary appears some time after.
+ *
+ * @param {string} key
+ * @returns {Promise<void>} resolves once google.maps.importLibrary exists
+ */
+export function loadGoogleMaps(key) {
+    if (typeof window.google?.maps?.importLibrary === 'function') {
+        return Promise.resolve();
+    }
+
+    googleMaps ??= new Promise((resolve, reject) => {
+        window[GOOGLE_MAPS_CALLBACK] = () => resolve();
+
+        const params = new URLSearchParams({key, v: 'weekly', loading: 'async', callback: GOOGLE_MAPS_CALLBACK});
+
+        loadScript(`${GOOGLE_MAPS_URL}?${params}`).catch((e) => {
+            googleMaps = null;
+            reject(e);
+        });
+    });
+
+    return googleMaps;
+}
+
 export const VOLUME_SDK_URL = 'https://js.volumepay.io';
 
 /**

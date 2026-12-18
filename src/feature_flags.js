@@ -58,6 +58,36 @@ export function verificationRequiredOnly() {
 }
 
 /**
+ * The browser key for Google Places address search, or null.
+ *
+ * Not a boolean, so not read through flag(): the key is the switch. A brand
+ * that has not set it keeps the plain address fields, which is why the
+ * feature can ship on main and reach every branch without turning on anywhere
+ * that has not asked for it.
+ *
+ * The key is inlined into the public bundle like every VITE_ variable. It is
+ * only safe because Google lets it be restricted to the brand's own referrers
+ * and to the Maps JavaScript and Places APIs; an unrestricted key here is an
+ * open bill.
+ *
+ * @returns {string|null}
+ */
+export function googleMapsApiKey() {
+    const key = String(import.meta.env.VITE_GOOGLE_MAPS_API_KEY ?? '').trim();
+
+    return key === '' ? null : key;
+}
+
+/**
+ * Whether the address form offers a Google Places search box.
+ *
+ * @returns {boolean}
+ */
+export function addressAutocompleteEnabled() {
+    return googleMapsApiKey() !== null;
+}
+
+/**
  * Which Volume (open banking) environment to talk to.
  *
  * The transfer flow used to hardcode SANDBOX. A production build that ships
