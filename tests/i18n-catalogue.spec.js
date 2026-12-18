@@ -79,6 +79,7 @@ const MIGRATED = [
   // slice 5, dashboard, history, settings and chrome
   'src/components/ChangePassword.vue',
   'src/components/ClientPaymentAccount.vue',
+  'src/components/CustomerAttribute/AddressAutocomplete.vue',
   'src/components/CustomerAttribute/CountryVSelectInput.vue',
   'src/components/CustomerAttribute/DateOfBirthInput.vue',
   'src/components/CustomerAttribute/EarningRangeInput.vue',

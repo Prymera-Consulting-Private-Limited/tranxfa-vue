@@ -436,6 +436,23 @@
     "weveSentANew4": "We've sent a new code to {email}. It can take a minute to arrive.",
     "uploadDocument": "Upload {title}"
   },
+  "addressSearch": {
+    "change": "Change",
+    "clear": "Clear search",
+    "fillIn": "Please fill in",
+    "found": "Address found",
+    "foundHint": "We've filled in the fields below. Please check them before you continue.",
+    "hint": "Pick your address from the list to fill in the fields below. You can still change any of them.",
+    "label": "Search for your address",
+    "line2Hint": "Live in a unit or apartment? Add it to {field}.",
+    "searchingIn": "Showing addresses in {country}",
+    "noResults": "No matching address found. You can enter it in the fields below.",
+    "placeholder": "Start typing your street address",
+    "poweredByGoogle": "Powered by Google",
+    "searching": "Searching addresses...",
+    "typeMore": "Type at least {min} characters to search",
+    "unavailable": "Address search isn't available right now. Please enter your address in the fields below."
+  },
   "onboarding": {
     "addressDetails": "Address Details",
     "addressIntro": "Please provide your full residential address in {country}. Accurate address information is required to comply with financial regulations.",
