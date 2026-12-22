@@ -1312,6 +1312,7 @@
       "inProgressTitle": "Cancellation in progress",
       "inProgressBody": "Our team is settling this with the airline. Your booking still stands until they confirm, and the final figures aren't known yet.",
       "onRecordBody": "We couldn't reach the airline, but your request is on record. Your booking still stands until it's settled.",
+      "requestedTicketedBody": "We have your cancellation request. Your tickets are still valid until we confirm it, and we will tell you what comes back.",
       "refusedTitle": "Cancellation refused",
       "refusedBody": "The airline didn't accept the cancellation. Your booking still stands.",
       "refused": "This booking couldn't be cancelled."

@@ -371,7 +371,7 @@ onUnmounted(() => {
             <section v-else-if="canPay" class="rounded-2xl border border-brand-200 bg-white p-5">
               <h2 class="text-sm/6 font-semibold text-gray-900">{{ $t('flights.booking.awaitingPayment') }}</h2>
               <PayByCountdown v-if="secondsLeft !== null" :seconds-left="secondsLeft" class="mt-3" />
-              <DepositAccountDetails v-if="waitingPayment" :payment="waitingPayment" class="mt-4" @paid="paymentSent" />
+              <DepositAccountDetails v-if="waitingPayment" :payment="waitingPayment" :shows-instruction="false" class="mt-4" @paid="paymentSent" />
               <RouterLink
                   v-else
                   :to="{name: routes.pay, params: {id: order.id}}"
