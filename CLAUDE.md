@@ -183,6 +183,14 @@ Hotels sit alongside transfers: nine routes under `/travel/*`, `src/views/Travel
 `src/models/travel/**`, `src/composables/travel/**`. It shares the customer, the
 auth session and the payment layer, and nothing else.
 
+Flights (SD-2397) are a second travel product under `/travel/flights/*`, licensed
+on their own as `FLIGHTS`, and share the travel payment screens with hotels
+through their `product` prop. Pay books the seats with the airline before any
+money moves, then the customer has until the order's `pay_by` (SD-2408): count
+down to it only through `usePayBy()` in `composables/travel/flights/pay_by.js`,
+never to `expires_at` or the airline's `ticketing_deadline`
+(`tests/payment-no-deadline.spec.js`).
+
 **It is licensed per deployment and nothing on the customer says so.** Without
 the licence every travel route answers 404. `travelEnabled()` in
 `src/feature_flags.js` reads `VITE_TRAVEL_ENABLED` and gates the Hotels and
@@ -241,7 +249,8 @@ Channels in use:
   `CustomerDocumentRejected`, `WalletBalanceChanged`
 - `client-payment.{paymentId}` — `PaymentTransactionStateUpdated`
 - `client-transaction.{transactionId}` — transaction state updates
-- `client-service-order.{orderId}` — `.booking.confirmed`, `.booking.failed`
+- `client-service-order.{orderId}` — `.booking.confirmed`, `.booking.failed`,
+  and `.flight.disrupted` on a flight booking
 
 Websockets should be an optimisation, never the only path. All ten payment
 components pair `channel` with `leaveChannel`, but only five also poll

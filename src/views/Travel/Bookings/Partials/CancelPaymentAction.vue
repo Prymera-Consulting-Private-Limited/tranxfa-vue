@@ -6,6 +6,7 @@ import OrderPayment from '@/models/travel/orders/order_payment.js';
 import OrderPaymentRefusalType from '@/enums/order_payment_refusal_type.js';
 import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils.js';
 import {useOrderUtils} from '@/composables/travel/order_utils.js';
+import {PRODUCT} from '@/licensed_products.js';
 import {ExclamationTriangleIcon} from '@heroicons/vue/24/outline';
 
 const {t} = useI18n();
@@ -30,6 +31,15 @@ const props = defineProps({
     type: OrderPayment,
     required: true,
   },
+
+  /**
+   * Which product the order belongs to. A flight's payment is withdrawn on the
+   * flights path, which is the only one that reaches a flight order.
+   */
+  product: {
+    type: String,
+    default: PRODUCT.HOTELS,
+  },
 });
 
 /**
@@ -39,7 +49,7 @@ const props = defineProps({
  */
 const emit = defineEmits(['cancelled', 'refused']);
 
-const {cancelPayment} = useOrderUtils();
+const {cancelPayment} = useOrderUtils(props.product);
 
 // Money already sent for a cancelled payment is no longer matched to the order,
 // and support has to place it by hand. So this is confirmed in place, with that

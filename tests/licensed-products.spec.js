@@ -163,13 +163,28 @@ describe('a deep link into a product page', () => {
   });
 
   it('names the product on every guarded route', async () => {
-    const router = await routerWith(['HOTELS', 'WALLETS']);
+    const router = await routerWith(['HOTELS', 'WALLETS', 'FLIGHTS']);
 
     const guarded = router.getRoutes().filter(r => r.meta?.requiresProduct);
 
-    expect(guarded.length, 'the hotel and wallet routes must carry their product').toBeGreaterThan(5);
+    expect(guarded.length, 'the hotel, flight and wallet routes must carry their product').toBeGreaterThan(5);
     for (const route of guarded) {
-      expect(['HOTELS', 'WALLETS']).toContain(route.meta.requiresProduct);
+      expect(['HOTELS', 'WALLETS', 'FLIGHTS']).toContain(route.meta.requiresProduct);
+    }
+  });
+
+  // SD-2397: the flight screens are their own licence. A hotels-only
+  // installation answers 404 on every flight path, so none may be reached there.
+  it('keeps every flight page behind the flights licence', async () => {
+    const router = await routerWith(['HOTELS', 'WALLETS', 'FLIGHTS']);
+
+    const flights = router.getRoutes().filter(r => r.path.startsWith('/travel/flights'));
+
+    expect(flights.map(r => r.name).sort()).toEqual([
+      'flightBooking', 'flightBookingPayment', 'flightBookings', 'flightPaymentStatus', 'flightQuote', 'flights',
+    ]);
+    for (const route of flights) {
+      expect(route.meta.requiresProduct, `${route.name} is not behind the flights licence`).toBe('FLIGHTS');
     }
   });
 });

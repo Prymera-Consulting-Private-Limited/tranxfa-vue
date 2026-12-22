@@ -1,4 +1,5 @@
 import axios from "axios";
+import {PRODUCT} from "@/licensed_products.js";
 
 /**
  * What a page is capped at. A larger number is quietly reduced rather than
@@ -51,7 +52,40 @@ export const CONFIRMATION_POLL_MS = 15000;
  */
 export const PAYMENT_POLL_MS = 5000;
 
-export function useOrderUtils() {
+/**
+ * Where a product's order calls live. Hotels and flights are served by the same
+ * controllers and answer in the same shapes, but each product has its own path,
+ * because the two are licensed separately: a deployment selling only hotels
+ * does not answer the flights paths at all, and a hotel order is not reachable
+ * on them.
+ *
+ * @param {string} product
+ * @returns {string}
+ */
+export function orderBase(product) {
+    return product === PRODUCT.FLIGHTS ? '/client/v1/travel/flights' : '/client/v1/travel';
+}
+
+/**
+ * The screens an order moves through, named per product so the payment screens
+ * both products share send the customer back to the right booking.
+ *
+ * @param {string} product
+ * @returns {{booking: string, pay: string, status: string}}
+ */
+export function orderRoutes(product) {
+    return product === PRODUCT.FLIGHTS
+        ? {booking: 'flightBooking', pay: 'flightBookingPayment', status: 'flightPaymentStatus'}
+        : {booking: 'travelBooking', pay: 'travelBookingPayment', status: 'travelPaymentStatus'};
+}
+
+/**
+ * @param {string} product HOTELS unless told otherwise, so every hotel screen
+ * reads exactly as it did before flights shared these calls.
+ */
+export function useOrderUtils(product = PRODUCT.HOTELS) {
+    const base = orderBase(product);
+
     /**
      * A customer's hotel bookings, newest first, in the same {data, pagination}
      * envelope the transactions list already reads.
@@ -65,7 +99,7 @@ export function useOrderUtils() {
      * @param {{page: number|null, limit: number|null, state: string|null, upcoming: boolean}} options
      */
     async function orders({page = null, limit = null, state = null, upcoming = false} = {}) {
-        return await axios.get('/client/v1/travel/orders', {
+        return await axios.get(`${base}/orders`, {
             params: {
                 page: page ?? undefined,
                 limit: limit ?? undefined,
@@ -87,7 +121,7 @@ export function useOrderUtils() {
      * @param {string} orderId
      */
     async function getOrder(orderId) {
-        return await axios.get(`/client/v1/travel/order/${orderId}`);
+        return await axios.get(`${base}/order/${orderId}`);
     }
 
     /**
@@ -103,7 +137,7 @@ export function useOrderUtils() {
      * @param {{email: string, phone: string|null, rooms: Array<{guests: Array<{first_name: string, last_name: string, is_child: boolean}>}>}} payload
      */
     async function bookQuote(quoteId, payload) {
-        return await axios.post(`/client/v1/travel/booking/${quoteId}`, payload);
+        return await axios.post(`${base}/booking/${quoteId}`, payload);
     }
 
     /**
@@ -112,7 +146,7 @@ export function useOrderUtils() {
      * shape a transfer quote carries, so the existing picker reads it unchanged.
      */
     async function paymentMethods() {
-        return await axios.get('/client/v1/travel/payment-methods');
+        return await axios.get(`${base}/payment-methods`);
     }
 
     /**
@@ -132,7 +166,7 @@ export function useOrderUtils() {
      * @param {object} payload
      */
     async function createPayment(orderId, payload) {
-        return await axios.post(`/client/v1/travel/order/${orderId}/payment`, payload);
+        return await axios.post(`${base}/order/${orderId}/payment`, payload);
     }
 
     /**
@@ -149,7 +183,7 @@ export function useOrderUtils() {
      * @param {string} paymentId The payment's id, not its reference.
      */
     async function cancelPayment(orderId, paymentId) {
-        return await axios.post(`/client/v1/travel/order/${orderId}/payment/${paymentId}/cancel`);
+        return await axios.post(`${base}/order/${orderId}/payment/${paymentId}/cancel`);
     }
 
     /**
@@ -160,7 +194,7 @@ export function useOrderUtils() {
      * @param {string} orderId
      */
     async function cancelOrder(orderId) {
-        return await axios.post(`/client/v1/travel/order/${orderId}/cancellation`);
+        return await axios.post(`${base}/order/${orderId}/cancellation`);
     }
 
     // GET /travel/order/{order}/cancellation is not wired, and no longer needs to

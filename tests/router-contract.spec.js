@@ -54,6 +54,16 @@ const WALLET_ROUTES = {
     '/wallet/statement': 'walletStatement',
 };
 
+// SD-2397: the flight journey, licensed on its own as FLIGHTS.
+const FLIGHT_ROUTES = {
+    '/travel/flights': 'flights',
+    '/travel/flights/quote/:id': 'flightQuote',
+    '/travel/flights/bookings': 'flightBookings',
+    '/travel/flights/booking/:id': 'flightBooking',
+    '/travel/flights/booking/:id/pay': 'flightBookingPayment',
+    '/travel/flights/booking/:id/payment': 'flightPaymentStatus',
+};
+
 describe('router contract', () => {
     const routes = router.getRoutes();
     const byPath = new Map(routes.map(r => [r.path, r]));
@@ -70,6 +80,7 @@ describe('router contract', () => {
             ...Object.keys(ROUTES),
             ...Object.keys(WALLET_ROUTES),
             ...Object.keys(HOTEL_ROUTES),
+            ...Object.keys(FLIGHT_ROUTES),
         ]);
         const surprises = routes.map(r => r.path).filter(p => !known.has(p));
 
@@ -115,12 +126,60 @@ describe('value-added routes by env', () => {
         }
     });
 
+    it('registers every flight route behind the flights licence, apart from hotels', () => {
+        const byPath = new Map(router.getRoutes().map(r => [r.path, r]));
+
+        for (const [path, name] of Object.entries(FLIGHT_ROUTES)) {
+            expect(byPath.get(path)?.name, path).toBe(name);
+            expect(byPath.get(path)?.meta?.requiresProduct, `${path} must name its product`).toBe('FLIGHTS');
+        }
+    });
+
     it('leaves no product route unguarded', () => {
-        const guarded = new Set([...Object.keys(HOTEL_ROUTES), ...Object.keys(WALLET_ROUTES)]);
+        const guarded = new Set([...Object.keys(HOTEL_ROUTES), ...Object.keys(WALLET_ROUTES), ...Object.keys(FLIGHT_ROUTES)]);
         const missing = router.getRoutes()
             .filter(r => guarded.has(r.path) && ! r.meta?.requiresProduct)
             .map(r => r.path);
 
         expect(missing, 'a product route with no requiresProduct is a 404 waiting to happen').toEqual([]);
+    });
+});
+
+// The flight routes are flat, so a route name alone never lights a header tab
+// on a page reached from one, such as a single booking. Each such page names
+// its tab in meta.navItem, and the header honours it. What this cannot judge
+// is the header drawing it: travel-header-tabs.spec.js mounts the header.
+describe('every flight page keeps a header tab lit', () => {
+    // The flight tabs the header lists. A flight page is one of these, or
+    // names one.
+    const FLIGHT_NAV_ITEMS = ['flights', 'flightBookings'];
+
+    it('names a tab for every flight page that is not one', () => {
+        const unlit = router.getRoutes()
+            .filter(r => r.meta?.requiresProduct === 'FLIGHTS' && ! FLIGHT_NAV_ITEMS.includes(r.name))
+            .filter(r => ! FLIGHT_NAV_ITEMS.includes(r.meta?.navItem))
+            .map(r => r.path);
+
+        expect(unlit, 'a flight page with no navItem leaves no tab lit').toEqual([]);
+    });
+
+    // Choosing a fare stays under Flights, and everything about one booking
+    // sits under Flight bookings.
+    it('lights the tab the journey belongs to', () => {
+        const navItem = name => router.getRoutes().find(r => r.name === name)?.meta?.navItem;
+
+        expect(navItem('flightQuote')).toBe('flights');
+        expect(navItem('flightBooking')).toBe('flightBookings');
+        expect(navItem('flightBookingPayment')).toBe('flightBookings');
+        expect(navItem('flightPaymentStatus')).toBe('flightBookings');
+    });
+
+    it('names only routes that exist', () => {
+        const names = new Set(router.getRoutes().map(r => r.name));
+        const dangling = router.getRoutes()
+            .filter(r => r.meta?.navItem && ! names.has(r.meta.navItem))
+            .map(r => `${r.path} -> ${r.meta.navItem}`);
+
+        expect(dangling).toEqual([]);
     });
 });

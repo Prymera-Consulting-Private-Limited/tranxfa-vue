@@ -42,6 +42,7 @@ const ROUTES = [
     {path: '/travel/booking/:id/payment', name: 'travelPaymentStatus', component: blank},
     {path: '/travel/booking/:id', name: 'travelBooking', component: blank},
     {path: '/travel/bookings', name: 'travelBookings', component: blank},
+    {path: '/travel/flights/booking/:id', name: 'flightBooking', component: blank},
     {path: '/transaction/:transactionId', name: 'viewTransaction', component: blank},
     {path: '/wallet', name: 'wallet', component: blank},
     {path: '/transfer/:quoteId', name: 'transfer', component: blank},
@@ -159,11 +160,22 @@ describe('the button that opens it', () => {
         expect((await mountAction(holder)).find('a').exists()).toBe(false);
     });
 
-    // There are no flights screens in this app to open.
-    it('offers nothing for a flight order', async () => {
+    // SD-2397: a flight order opens on its own screen, never the hotel one,
+    // where it would answer 404.
+    it('opens a flight order on the flight booking, and remembers where the customer was', async () => {
         const holder = DepositHolder.getInstance({...fixture('error-409-pay-order-account-held-by-order').held_by, service: 'FLIGHTS'});
+        const link = (await mountAction(holder, {path: '/transfer/quote-1'})).find('a');
 
-        expect((await mountAction(holder)).find('a').exists()).toBe(false);
+        expect(link.text()).toBe('View your flight booking');
+        expect(link.attributes('href')).toBe(`/travel/flights/booking/${ORDER}?returnTo=/transfer/quote-1`);
+    });
+
+    // A deployment without the flights licence has no flight booking route.
+    it('offers nothing for a flight order where flights have no screen', async () => {
+        const holder = DepositHolder.getInstance({...fixture('error-409-pay-order-account-held-by-order').held_by, service: 'FLIGHTS'});
+        const withoutFlights = ROUTES.filter(route => !route.name.startsWith('flight'));
+
+        expect((await mountAction(holder, {routes: withoutFlights})).find('a').exists()).toBe(false);
     });
 
     // A deployment without the travel licence has no booking route at all.

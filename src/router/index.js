@@ -159,6 +159,73 @@ const router = createRouter({
         description: '',
       },
     }]),
+    // Flights (SD-2397): search, a quote that holds the price, then Pay, which
+    // books the seats and asks for the money inside pay_by (SD-2408). Licensed
+    // apart from hotels, so every route names FLIGHTS. The flat paths light no
+    // tab by themselves, so a page that belongs under one names it in navItem.
+    {
+      path: '/travel/flights',
+      name: 'flights',
+      component: () => import('@/views/Travel/Flights/IndexView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.flights',
+        description: '',
+      },
+    }, {
+      path: '/travel/flights/quote/:id',
+      name: 'flightQuote',
+      props: route => ({ quoteId: route.params.id }),
+      component: () => import('@/views/Travel/Flights/QuoteView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.yourFlight',
+        description: '',
+        navItem: 'flights',
+      },
+    }, {
+      path: '/travel/flights/bookings',
+      name: 'flightBookings',
+      component: () => import('@/views/Travel/Flights/Bookings/IndexView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.yourFlightBookings',
+        description: '',
+      },
+    }, {
+      path: '/travel/flights/booking/:id/payment',
+      name: 'flightPaymentStatus',
+      props: route => ({ orderId: route.params.id, product: PRODUCT.FLIGHTS }),
+      component: () => import('@/views/Travel/Bookings/PaymentStatusView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.yourPayment',
+        description: '',
+        navItem: 'flightBookings',
+      },
+    }, {
+      path: '/travel/flights/booking/:id/pay',
+      name: 'flightBookingPayment',
+      props: route => ({ orderId: route.params.id, product: PRODUCT.FLIGHTS }),
+      component: () => import('@/views/Travel/Bookings/PaymentView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.payForYourFlight',
+        description: '',
+        navItem: 'flightBookings',
+      },
+    }, {
+      path: '/travel/flights/booking/:id',
+      name: 'flightBooking',
+      props: route => ({ orderId: route.params.id }),
+      component: () => import('@/views/Travel/Flights/Bookings/ItemView.vue'),
+      meta: {
+        requiresProduct: PRODUCT.FLIGHTS,
+        titleKey: 'routes.flightBooking',
+        description: '',
+        navItem: 'flightBookings',
+      },
+    },
     {
       path: '/transfer/:quoteId',
       name: 'transferWizard',

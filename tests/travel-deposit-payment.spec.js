@@ -23,6 +23,7 @@ const axios = (await import('axios')).default;
 const {default: PaymentView} = await import('@/views/Travel/Bookings/PaymentView.vue');
 const {default: PaymentStatusView} = await import('@/views/Travel/Bookings/PaymentStatusView.vue');
 const {default: ItemView} = await import('@/views/Travel/Bookings/ItemView.vue');
+const {PAYMENT_POLL_MS} = await import('@/composables/travel/order_utils.js');
 
 const ORDER = '01a0b2c0-1111-7222-8333-944455566677';
 const PROVIDER_WORDING = 'Active Reconciliation Rule Exists for PayId';
@@ -39,7 +40,14 @@ beforeAll(() => {
     installFakeEcho();
 });
 
+// The payment screen asks after a payment on screen, so nothing mounted here
+// outlives its test.
+let mounted = [];
+
 afterEach(() => {
+    mounted.forEach(wrapper => wrapper.unmount());
+    mounted = [];
+    vi.useRealTimers();
     vi.clearAllMocks();
     vi.restoreAllMocks();
 });
@@ -88,6 +96,7 @@ async function mountAt(component, path) {
             stubs: {CustomerLayout: {template: '<div><slot /></div>'}, PaymentCompleted: blank, Failed: blank, Processing: blank, AwaitingPending: blank},
         },
     });
+    mounted.push(wrapper);
 
     await flushPromises();
 
@@ -147,6 +156,121 @@ describe('paying by PayID or bank transfer', () => {
         await flushPromises();
 
         expect(push).toHaveBeenCalledWith({name: 'travelPaymentStatus', params: {id: ORDER}});
+    });
+});
+
+// SD-2397, 17 Dec on Payvel staging: a PayID payment settled two seconds after
+// the money was sent, and the payment screen went on showing the account until
+// the customer said they had paid.
+describe('the payment screen, while it shows where to pay', () => {
+    const OPEN = '01a0b6a0-7dd0-71cd-bab0-d81a26ef6b1e';
+
+    /**
+     * The pending order, with its open payment moved to state.
+     *
+     * @param {string} state
+     */
+    function orderWithPayment(state) {
+        const data = fixture('travel-order-view-deposit-pending');
+        const payment = data.payments.find(candidate => candidate.id === OPEN);
+        payment.state = state;
+        payment.state_label = state;
+
+        return data;
+    }
+
+    /**
+     * @param {() => object} order Read on every ask, so a test can move it on.
+     */
+    function answerOrder(order) {
+        axios.get.mockImplementation((url) => {
+            if (String(url).includes('/travel/payment-methods')) {
+                return Promise.resolve({status: 200, data: {data: METHODS}});
+            }
+
+            if (String(url).includes(`/travel/order/${ORDER}`)) {
+                return Promise.resolve({status: 200, data: order()});
+            }
+
+            return Promise.reject(new Error(`No route for ${url}`));
+        });
+    }
+
+    const orderReads = () => axios.get.mock.calls.filter(([url]) => String(url).includes(`/travel/order/${ORDER}`)).length;
+
+    it('moves on by itself once the payment settles', async () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        let state = 'PENDING';
+        answerOrder(() => orderWithPayment(state));
+        const {push} = await mountAt(PaymentView, `/travel/booking/${ORDER}/pay`);
+
+        state = 'CAPTURED';
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS);
+        await flushPromises();
+
+        // Without sent=1: the money has arrived, so the waiting screen shows
+        // the outcome rather than how long a transfer takes.
+        expect(push).toHaveBeenCalledWith({name: 'travelPaymentStatus', params: {id: ORDER}});
+    });
+
+    it('keeps asking, and stays, while the payment is still pending', async () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        answerOrder(() => orderWithPayment('PENDING'));
+        const {wrapper, push} = await mountAt(PaymentView, `/travel/booking/${ORDER}/pay`);
+        const afterMount = orderReads();
+
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS * 2);
+        await flushPromises();
+
+        expect(orderReads()).toBe(afterMount + 2);
+        expect(push).not.toHaveBeenCalled();
+        expect(labels(wrapper)).toEqual(['Account Name', 'BSB', 'Account Number', 'Payment reference']);
+    });
+
+    // Cancelled in another tab. This screen offers the cancel itself, and
+    // after it the methods come back; the waiting screen would call it failed.
+    it('brings the methods back, rather than moving on, when the payment was cancelled', async () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        let state = 'PENDING';
+        answerOrder(() => orderWithPayment(state));
+        const {wrapper, push} = await mountAt(PaymentView, `/travel/booking/${ORDER}/pay`);
+
+        state = 'CANCELLED';
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS);
+        await flushPromises();
+
+        expect(push).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('How would you like to pay?');
+
+        // And nothing is asked after a payment no longer on screen.
+        const settled = orderReads();
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS * 2);
+
+        expect(orderReads()).toBe(settled);
+    });
+
+    it('asks nothing while the methods are offered', async () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        answer({order: 'travel-order-view-deposit-setting-up'});
+        await mountAt(PaymentView, `/travel/booking/${ORDER}/pay`);
+        const afterMount = orderReads();
+
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS * 2);
+
+        expect(orderReads()).toBe(afterMount);
+    });
+
+    it('stops asking when the customer leaves the screen', async () => {
+        vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout']});
+        answerOrder(() => orderWithPayment('PENDING'));
+        const {wrapper} = await mountAt(PaymentView, `/travel/booking/${ORDER}/pay`);
+        const afterMount = orderReads();
+
+        wrapper.unmount();
+        mounted = mounted.filter(candidate => candidate !== wrapper);
+        await vi.advanceTimersByTimeAsync(PAYMENT_POLL_MS * 2);
+
+        expect(orderReads()).toBe(afterMount);
     });
 });
 
