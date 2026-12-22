@@ -4,6 +4,7 @@ import {useI18n} from 'vue-i18n';
 import {useRoute, useRouter} from 'vue-router';
 import DepositHolder from '@/models/deposit_holder.js';
 import DepositHolderKind from '@/enums/deposit_holder_kind.js';
+import {PRODUCT} from '@/licensed_products.js';
 
 const {t} = useI18n();
 
@@ -34,10 +35,13 @@ const returnTo = computed(() => route.fullPath);
 const destination = computed(() => {
   switch (props.holder?.kind) {
     case DepositHolderKind.SERVICE_ORDER:
-      // Flights have no screens in this app, so only a hotel booking can be opened.
-      return props.holder.service === 'FLIGHTS'
-          ? null
-          : {name: 'travelBooking', params: {id: props.holder.id}, query: {returnTo: returnTo.value}};
+      // A flight booking and a hotel booking each open on their own screen
+      // (SD-2397), and both bring the customer back here once it is cancelled.
+      return {
+        name: props.holder.service === PRODUCT.FLIGHTS ? 'flightBooking' : 'travelBooking',
+        params: {id: props.holder.id},
+        query: {returnTo: returnTo.value},
+      };
 
     case DepositHolderKind.TRANSFER:
       return {name: 'viewTransaction', params: {transactionId: props.holder.id}};
@@ -53,7 +57,9 @@ const destination = computed(() => {
 const label = computed(() => {
   switch (props.holder?.kind) {
     case DepositHolderKind.SERVICE_ORDER:
-      return t('payment.heldBy.viewYourHotelBooking');
+      return props.holder.service === PRODUCT.FLIGHTS
+          ? t('payment.heldBy.viewYourFlightBooking')
+          : t('payment.heldBy.viewYourHotelBooking');
 
     case DepositHolderKind.TRANSFER:
       return t('payment.heldBy.viewYourTransfer');

@@ -3,7 +3,7 @@ import {useI18n} from "vue-i18n";
 
 const {t} = useI18n();
 
-import {computed, ref, watch} from 'vue';
+import {computed, onUnmounted, ref, watch} from 'vue';
 import {useRouter} from 'vue-router';
 import CustomerLayout from '@/components/CustomerLayout.vue';
 import Spinner from '@/components/Spinner.vue';
@@ -16,8 +16,14 @@ import CancelPaymentAction from '@/views/Travel/Bookings/Partials/CancelPaymentA
 import HeldByAction from '@/components/Payment/HeldByAction.vue';
 import DepositHolder from '@/models/deposit_holder.js';
 import OrderPaymentRefusalType from '@/enums/order_payment_refusal_type.js';
+import PaymentState from '@/enums/payment_state.js';
 import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils.js';
-import {useOrderUtils} from '@/composables/travel/order_utils.js';
+import {orderRoutes, PAYMENT_POLL_MS, useOrderUtils} from '@/composables/travel/order_utils.js';
+import FlightOrder from '@/models/travel/flights/flight_order.js';
+import PayByCountdown from '@/views/Travel/Flights/Partials/PayByCountdown.vue';
+import FlightSeatsReleased from '@/views/Travel/Flights/Partials/FlightSeatsReleased.vue';
+import {usePayBy} from '@/composables/travel/flights/pay_by.js';
+import {PRODUCT} from '@/licensed_products.js';
 import {CheckCircleIcon, ClockIcon, ExclamationTriangleIcon} from '@heroicons/vue/24/outline';
 
 const props = defineProps({
@@ -25,16 +31,40 @@ const props = defineProps({
     type: String,
     required: true,
   },
+
+  /**
+   * Hotels and flights pay for an order the same way, on their own paths
+   * (SD-2397). What differs is what the payment secures: a hotel books the
+   * room once paid, a flight's seats are already held and are paid for before
+   * pay_by (SD-2408).
+   */
+  product: {
+    type: String,
+    default: PRODUCT.HOTELS,
+  },
 });
 
 const router = useRouter();
 
-const {getOrder, paymentMethods, createPayment} = useOrderUtils();
+const isFlight = props.product === PRODUCT.FLIGHTS;
+const routes = orderRoutes(props.product);
+
+const {getOrder, paymentMethods, createPayment} = useOrderUtils(props.product);
 
 /**
  * @type {import('vue').Ref<Order|null>}
  */
 const order = ref(null);
+
+/**
+ * A flight's seats are given back at pay_by unless they are paid for
+ * (SD-2408), so its time left is on screen while the customer pays, and the
+ * order is read again when it runs out. A hotel has no such time: its room is
+ * booked once the money arrives.
+ */
+const {secondsLeft, isReleased} = isFlight
+    ? usePayBy(order, loadOrder)
+    : {secondsLeft: computed(() => null), isReleased: computed(() => false)};
 
 /**
  * @type {import('vue').Ref<PaymentMethod[]>}
@@ -92,6 +122,13 @@ const refusedMethods = ref([]);
 const isNotPayable = ref(false);
 
 /**
+ * A flight the airline has still to confirm cannot be paid for yet: the seats
+ * may not be held. The page says so instead of offering methods the api would
+ * refuse with booking_awaiting_confirmation.
+ */
+const isAwaitingConfirmation = ref(false);
+
+/**
  * Set once a payment exists that the customer completes here rather than
  * somewhere else. While it holds a payment the picker is gone — they have chosen,
  * and offering the choice again would only invite a second payment.
@@ -125,13 +162,21 @@ async function load() {
 
 async function loadOrder() {
   await getOrder(props.orderId).then((response) => {
-    order.value = Order.getInstance(response.data);
+    order.value = isFlight ? FlightOrder.getInstance(response.data) : Order.getInstance(response.data);
 
     // A customer who comes back to pay while a deposit payment is still open is
     // shown where to send the money, not offered a second payment the api would
     // refuse.
     const latest = order.value.latestPayment;
     activePayment.value = latest?.hasAccountDetails ? latest : null;
+
+    // A flight is not offered Pay while the airline has still to confirm the
+    // seats, and once its time to pay has run out the seats given back take
+    // the screen (isReleased). The refusals the api would give are the
+    // backstop, not the way the customer finds out.
+    if (isFlight && !activePayment.value) {
+      isAwaitingConfirmation.value = order.value.isAwaitingConfirmation;
+    }
   }).catch((error) => {
     reportUnexpectedError(error, t('travel.travelPaymentOrder'));
     orderFailed.value = true;
@@ -201,7 +246,7 @@ async function pay() {
     // will show them the outcome whenever it arrives — including the account to
     // pay into, on a deposit rail whose account is still being opened.
     if (!payment.isReadyToPay) {
-      router.push({name: 'travelPaymentStatus', params: {id: props.orderId}});
+      router.push({name: routes.status, params: {id: props.orderId}});
 
       return;
     }
@@ -215,7 +260,7 @@ async function pay() {
     // A provider with no url, no sdk we know of, and nothing for us to render.
     // Rather than leave the customer on a dead page, hand them to the screen that
     // at least tells them the truth about where the payment got to.
-    router.push({name: 'travelPaymentStatus', params: {id: props.orderId}});
+    router.push({name: routes.status, params: {id: props.orderId}});
   }).catch(async (error) => {
     paymentError.value = getCustomerMessage(error) ?? t('travel.weCouldNotStart2');
     isPaying.value = false;
@@ -247,7 +292,20 @@ async function refused(type) {
       break;
 
     case OrderPaymentRefusalType.ORDER_ALREADY_PAID:
-      router.push({name: 'travelPaymentStatus', params: {id: props.orderId}});
+      router.push({name: routes.status, params: {id: props.orderId}});
+      break;
+
+    // A flight's seats are no longer held: the deadline passed or the booking
+    // ended. There is nothing to pay for, and the message says to search again.
+    case OrderPaymentRefusalType.BOOKING_NO_LONGER_HELD:
+      isNotPayable.value = true;
+      await loadOrder();
+      break;
+
+    // The airline has still to confirm the seats. The booking stays pending,
+    // and nothing here books it again.
+    case OrderPaymentRefusalType.BOOKING_AWAITING_CONFIRMATION:
+      isAwaitingConfirmation.value = true;
       break;
 
     // The open payment is on the order. If it is waiting for money to be sent,
@@ -259,7 +317,7 @@ async function refused(type) {
       if (activePayment.value) {
         paymentError.value = null;
       } else if (order.value?.latestPayment && !order.value.latestPayment.isSettled) {
-        router.push({name: 'travelPaymentStatus', params: {id: props.orderId}});
+        router.push({name: routes.status, params: {id: props.orderId}});
       }
       break;
 
@@ -287,8 +345,72 @@ async function refused(type) {
  * for it, which tells them how long that usually takes.
  */
 function paid() {
-  router.push({name: 'travelPaymentStatus', params: {id: props.orderId}, query: {sent: '1'}});
+  router.push({name: routes.status, params: {id: props.orderId}, query: {sent: '1'}});
 }
+
+/**
+ * While the account to pay into is on screen, the order is asked again every
+ * few seconds and the customer is moved on once the payment settles. A PayID
+ * payment lands in seconds (two, on Payvel staging on 17 Dec), and a customer
+ * who paid and stayed here was left looking at the account until they said
+ * they had sent the money. Asking, as the waiting screen does: travel
+ * publishes no broadcast.
+ *
+ * Only the payment on screen is watched. A cancelled one is not moved on
+ * from: the order is read again, as after the cancel this page offers, so the
+ * methods come back.
+ */
+let pollTimer = null;
+let isClosed = false;
+
+function stopPolling() {
+  clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+function schedulePoll() {
+  stopPolling();
+
+  if (!isClosed && activePayment.value?.hasAccountDetails) {
+    pollTimer = setTimeout(pollPayment, PAYMENT_POLL_MS);
+  }
+}
+
+async function pollPayment() {
+  const watching = activePayment.value?.id ?? null;
+  let hasMovedOn = false;
+
+  await getOrder(props.orderId).then((response) => {
+    const read = isFlight ? FlightOrder.getInstance(response.data) : Order.getInstance(response.data);
+    const payment = read.payments.find(candidate => candidate.id === watching);
+
+    if (isClosed || !payment?.isSettled || activePayment.value?.id !== watching) {
+      return;
+    }
+
+    if (payment.state === PaymentState.CANCELLED) {
+      return loadOrder();
+    }
+
+    hasMovedOn = true;
+    router.push({name: routes.status, params: {id: props.orderId}});
+  }).catch((error) => {
+    // Not worth telling the customer: the money settles whether or not this
+    // tab can see it, and the next ask may.
+    reportUnexpectedError(error, t('travel.travelPaymentOrder'));
+  }).finally(() => {
+    if (!hasMovedOn) {
+      schedulePoll();
+    }
+  });
+}
+
+watch(() => (activePayment.value?.hasAccountDetails ? activePayment.value.id : null), schedulePoll);
+
+onUnmounted(() => {
+  isClosed = true;
+  stopPolling();
+});
 
 /**
  * The customer let the waiting payment go. Their account is free at once, so
@@ -319,7 +441,7 @@ async function cancelRefused(message) {
  * payment.
  */
 function paymentInitiated() {
-  router.push({name: 'travelPaymentStatus', params: {id: props.orderId}});
+  router.push({name: routes.status, params: {id: props.orderId}});
 }
 
 /**
@@ -378,18 +500,41 @@ function providerName(method) {
           >{{ $t('common.tryAgain') }}</button>
         </div>
         <template v-else-if="order">
+          <!-- A flight's time to pay ran out and its seats were given back,
+          bank details already shown included (SD-2408). -->
+          <FlightSeatsReleased v-if="isReleased" />
           <!-- The order has ended, so the api's own explanation replaces the
           picker. Nothing here would be true of a room that is no longer held. -->
-          <section v-if="isNotPayable" class="flex flex-col items-center rounded-3xl bg-white px-8 py-12 text-center ring-1 ring-gray-200">
+          <section v-else-if="isNotPayable" class="flex flex-col items-center rounded-3xl bg-white px-8 py-12 text-center ring-1 ring-gray-200">
             <h1 class="text-base font-semibold text-gray-900">{{ $t('travel.bookingCannotBePaid') }}</h1>
             <p v-if="paymentError" class="mt-2 max-w-md text-sm/6 text-gray-500">{{ paymentError }}</p>
             <p v-if="order.stateLabel" class="mt-3 text-sm/6 font-medium text-gray-700">{{ $t('travel.bookingStatusIs', {state: order.stateLabel}) }}</p>
+            <!-- booking_no_longer_held: the seats are gone, so a new search is
+            the only way on. -->
+            <RouterLink
+                v-if="isFlight"
+                :to="{name: 'flights'}"
+                class="mt-6 cursor-pointer rounded-xl bg-brand-700 px-5 py-2.5 text-sm/6 font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+            >{{ $t('flights.bookings.findAFlight') }}</RouterLink>
+          </section>
+          <!-- A flight the airline has not confirmed: the seats may not be
+          held, so nothing is offered until they are. -->
+          <section v-else-if="isAwaitingConfirmation" class="flex flex-col items-center rounded-3xl bg-white px-8 py-12 text-center ring-1 ring-gray-200">
+            <div class="flex size-12 items-center justify-center rounded-full bg-warning-50 text-warning-700">
+              <ClockIcon class="size-6" aria-hidden="true" />
+            </div>
+            <h1 class="mt-4 text-base font-semibold text-gray-900">{{ $t('flights.pay.awaitingTitle') }}</h1>
+            <p class="mt-2 max-w-md text-sm/6 text-gray-500">{{ $t('flights.pay.awaitingBody') }}</p>
           </section>
           <template v-else>
-          <!-- The price is held; this is only about paying for it. Amber, as
-          "Price Locked" is everywhere else: green would read as done, and
+          <!-- A flight: the time left to pay, counted down to pay_by and said
+          in plain words, in place of any "seats held" banner (SD-2408). It
+          stays above the bank details once they are shown. -->
+          <PayByCountdown v-if="isFlight && secondsLeft !== null" :seconds-left="secondsLeft" />
+          <!-- A hotel's price is held; this is only about paying for it. Amber,
+          as "Price Locked" is everywhere else: green would read as done, and
           nothing is paid yet. -->
-          <div class="flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 px-5 py-4">
+          <div v-else-if="!isFlight" class="flex items-start gap-3 rounded-2xl border border-warning-200 bg-warning-50 px-5 py-4">
             <ClockIcon class="mt-0.5 size-5 shrink-0 text-warning-700" aria-hidden="true" />
             <div>
               <p class="text-sm/6 font-medium text-warning-900">{{ $t('travel.thePriceYouPayIsLocked') }}</p>
@@ -420,6 +565,7 @@ function providerName(method) {
               v-if="activePayment"
               :order-id="orderId"
               :payment="activePayment"
+              :product="product"
               class="mt-4 text-center"
               @cancelled="paymentCancelled"
               @refused="cancelRefused"
@@ -493,7 +639,7 @@ function providerName(method) {
           </section>
           </template>
           <RouterLink
-              :to="{name: 'travelBooking', params: {id: orderId}}"
+              :to="{name: routes.booking, params: {id: orderId}}"
               class="mt-4 block text-center text-sm/6 font-medium text-gray-500 transition hover:text-gray-900"
           >{{ $t('travel.viewThisBooking') }}</RouterLink>
         </template>

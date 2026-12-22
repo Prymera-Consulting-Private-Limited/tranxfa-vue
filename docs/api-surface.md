@@ -147,6 +147,29 @@ The order calls are written out here because checkout must not import travel.
 | POST   | `/client/v1/travel/flights/order/{id}/payment/{paymentId}/cancel` | `service_order`, FLIGHTS |
 | POST   | `/client/v1/wallet/topups/{id}/cancel`                            | `wallet_topup`         |
 
+## Flights — `flight_utils`, `order_utils` with FLIGHTS
+
+Licensed as `FLIGHTS`, apart from hotels (SD-2397). Pay calls Book a Flight,
+which holds the seats before any money moves; the order then carries
+`pay_by`, and unpaid seats are given back about a minute after it (SD-2408).
+
+| Method | Path                                                       | Notes |
+| ------ | ---------------------------------------------------------- | ----- |
+| GET    | `/client/v1/travel/flights/locations`                      | `q`; airports and cities |
+| POST   | `/client/v1/travel/flights/search`                         | by price |
+| POST   | `/client/v1/travel/flights/availability`                   | by schedule, one way, unpriced |
+| GET    | `/client/v1/travel/flights/offer/{id}/branded-fares`       | fare options |
+| POST   | `/client/v1/travel/flights/quote/{offerId}`                | prices an offer |
+| GET    | `/client/v1/travel/flights/quote/{id}`                     | `410` once the price lapses |
+| POST   | `/client/v1/travel/flights/booking/{quoteId}`              | sent once; `409`, `502`, or `UNRESOLVED` |
+| GET    | `/client/v1/travel/flights/orders`                         | list rows carry no `pay_by` |
+| GET    | `/client/v1/travel/flights/order/{id}`                     | `pay_by`, `is_paid`, `is_ticketed` |
+| GET    | `/client/v1/travel/flights/payment-methods`                |       |
+| POST   | `/client/v1/travel/flights/order/{id}/payment`             | `409` `booking_no_longer_held`, `booking_awaiting_confirmation` |
+| POST   | `/client/v1/travel/flights/order/{id}/payment/{paymentId}/cancel` |       |
+| GET    | `/client/v1/travel/flights/order/{id}/cancellation`        | what cancelling would cost; offered on paid bookings only |
+| POST   | `/client/v1/travel/flights/order/{id}/cancellation`        |       |
+
 ## Wallet — `wallet_utils`
 
 | Method | Path                                       | Notes                              |
@@ -186,6 +209,7 @@ Refusal `type` values are enumerated in `enums/wallet_refusal_type.js`.
 | `client-customer.{customerId}`   | `CustomerDocumentUploaded`, `CustomerDocumentProcessing`, `CustomerDocumentApproved`, `CustomerDocumentRejected` |
 | `client-payment.{paymentId}`     | `PaymentTransactionStateUpdated`                          |
 | `client-transaction.{transactionId}` | transaction state updates                            |
+| `client-service-order.{orderId}` | `.flight.disrupted` on a flight booking                   |
 
 ## Backend endpoints the SPA does not use
 

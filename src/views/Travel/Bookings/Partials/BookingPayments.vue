@@ -4,6 +4,7 @@ import moment from 'moment';
 import {useI18n} from "vue-i18n";
 import PaymentState from '@/enums/payment_state.js';
 import CancelPaymentAction from '@/views/Travel/Bookings/Partials/CancelPaymentAction.vue';
+import {PRODUCT} from '@/licensed_products.js';
 
 const {t} = useI18n();
 
@@ -19,6 +20,15 @@ const props = defineProps({
   payments: {
     type: Array,
     default: () => [],
+  },
+
+  /**
+   * Which product the order is, so a waiting payment is withdrawn on that
+   * product's own path (SD-2397).
+   */
+  product: {
+    type: String,
+    default: PRODUCT.HOTELS,
   },
 });
 
@@ -153,6 +163,7 @@ function classes(payment) {
         <CancelPaymentAction
             :order-id="orderId"
             :payment="payment"
+            :product="product"
             class="w-full"
             @cancelled="$emit('paymentCancelled', $event)"
             @refused="$emit('cancelRefused', $event)"

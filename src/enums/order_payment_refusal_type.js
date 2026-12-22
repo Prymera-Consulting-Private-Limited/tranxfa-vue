@@ -19,6 +19,13 @@ const OrderPaymentRefusalType = Object.freeze({
     METHOD_NOT_OFFERED: 'method_not_offered',
     METHOD_UNAVAILABLE: 'method_unavailable',
     METHOD_SETTLED_BY_HAND: 'method_settled_by_hand',
+    // Flights only (SD-2374). The ticketing deadline has passed or the booking
+    // has ended, so the seats are no longer held and there is nothing to pay
+    // for. The customer searches again.
+    BOOKING_NO_LONGER_HELD: 'booking_no_longer_held',
+    // Flights only. The airline has not confirmed the seats yet, so the
+    // booking stays pending. It is never booked again.
+    BOOKING_AWAITING_CONFIRMATION: 'booking_awaiting_confirmation',
     // Only ever from Cancel Order Payment: the payment has been paid, has
     // failed, was already cancelled, or its money is held at the provider.
     PAYMENT_NOT_OPEN: 'payment_not_open',

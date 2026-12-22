@@ -36,7 +36,12 @@ const customer = customerStore.customer;
 // appear when the answer does, and never before it.
 const {offers} = useServiceStatus();
 const hasTravel = computed(() => offers(PRODUCT.HOTELS));
+const hasFlights = computed(() => offers(PRODUCT.FLIGHTS));
 const hasWallet = computed(() => offers(PRODUCT.WALLETS));
+
+// A flight page that belongs under a tab names it in meta.navItem: the quote
+// under Flights, a booking and its payment under Flight bookings (SD-2397).
+const isCurrent = name => router.currentRoute.value.name === name || router.currentRoute.value.meta?.navItem === name;
 
 const navigation = computed(() => [
   { name: t('nav.home'), href: 'dashboard', current: router.currentRoute.value.name === 'dashboard' },
@@ -47,6 +52,10 @@ const navigation = computed(() => [
   ...(hasTravel.value ? [
     { name: t('nav.hotels'), href: 'hotels', current: router.currentRoute.value.name === 'hotels' },
     { name: t('nav.bookings'), href: 'travelBookings', current: router.currentRoute.value.name === 'travelBookings' },
+  ] : []),
+  ...(hasFlights.value ? [
+    { name: t('nav.flights'), href: 'flights', current: isCurrent('flights') },
+    { name: t('nav.flightBookings'), href: 'flightBookings', current: isCurrent('flightBookings') },
   ] : []),
   { name: t('nav.recipients'), href: 'recipients', current: router.currentRoute.value.name === 'recipients' },
   { name: t('nav.accountVerification'), href: 'accountVerification', current: router.currentRoute.value.name === 'accountVerification' },

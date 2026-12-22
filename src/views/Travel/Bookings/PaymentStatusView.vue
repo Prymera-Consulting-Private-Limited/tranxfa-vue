@@ -14,7 +14,12 @@ import AwaitingPending from '@/components/Payment/State/AwaitingPending.vue';
 import Failed from '@/components/Payment/State/Failed.vue';
 import Order from '@/models/travel/orders/order.js';
 import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils.js';
-import {PAYMENT_POLL_MS, useOrderUtils} from '@/composables/travel/order_utils.js';
+import {orderRoutes, PAYMENT_POLL_MS, useOrderUtils} from '@/composables/travel/order_utils.js';
+import FlightOrder from '@/models/travel/flights/flight_order.js';
+import PayByCountdown from '@/views/Travel/Flights/Partials/PayByCountdown.vue';
+import FlightSeatsReleased from '@/views/Travel/Flights/Partials/FlightSeatsReleased.vue';
+import {usePayBy} from '@/composables/travel/flights/pay_by.js';
+import {PRODUCT} from '@/licensed_products.js';
 import {ExclamationTriangleIcon} from '@heroicons/vue/24/outline';
 
 const props = defineProps({
@@ -22,14 +27,35 @@ const props = defineProps({
     type: String,
     required: true,
   },
+
+  /**
+   * Hotels and flights wait on a payment the same way (SD-2397). What a paid
+   * order does next differs: a hotel room is booked, a flight is ticketed.
+   */
+  product: {
+    type: String,
+    default: PRODUCT.HOTELS,
+  },
 });
 
-const {getOrder} = useOrderUtils();
+const isFlight = props.product === PRODUCT.FLIGHTS;
+const routes = orderRoutes(props.product);
+
+const {getOrder} = useOrderUtils(props.product);
 
 /**
  * @type {import('vue').Ref<Order|null>}
  */
 const order = ref(null);
+
+/**
+ * "I've made payment" records nothing and stops no clock, so a flight's time
+ * left stays on screen until the order reads paid (SD-2408). Money that lands
+ * after pay_by does not buy the seats.
+ */
+const {secondsLeft, isReleased} = isFlight
+    ? usePayBy(order, () => load(true))
+    : {secondsLeft: computed(() => null), isReleased: computed(() => false)};
 
 const isLoading = ref(true);
 const hasFailed = ref(false);
@@ -117,7 +143,14 @@ const note = computed(() => {
   switch (status.value) {
     case 'refunded':
       // What was kept is the hotel's rule rather than ours, and the booking screen
-      // is where the cancellation quote that explains it lives.
+      // is where the cancellation quote that explains it lives. A flight's is
+      // the airline's.
+      if (isFlight) {
+        return payment.value.isPartlyRefunded
+            ? t('flights.payment.partRefunded')
+            : t('travel.thisBookingWasCancelled2');
+      }
+
       return payment.value.isPartlyRefunded
           ? t('travel.thisBookingWasCancelled')
           : t('travel.thisBookingWasCancelled2');
@@ -126,7 +159,13 @@ const note = computed(() => {
       // A cancelled booking can still hold a captured payment for a while, since
       // the refund is worked out and sent after the cancellation itself.
       if (order.value?.isCancelled) {
-        return t('travel.bookingCancelledRefundFollows');
+        return isFlight ? t('flights.payment.cancelledRefundFollows') : t('travel.bookingCancelledRefundFollows');
+      }
+
+      // A flight's seats were held before it was paid for. What follows is the
+      // tickets, issued by the ticketing office and emailed when they are.
+      if (isFlight) {
+        return order.value?.isTicketed ? t('flights.payment.ticketsIssued') : t('flights.payment.ticketsBeingIssued');
       }
 
       // Paid, not yet booked: the room is placed once the payment arrives
@@ -195,7 +234,7 @@ async function load(quiet = false) {
   failureMessage.value = null;
 
   await getOrder(props.orderId).then((response) => {
-    order.value = Order.getInstance(response.data);
+    order.value = isFlight ? FlightOrder.getInstance(response.data) : Order.getInstance(response.data);
   }).catch((error) => {
     reportUnexpectedError(error, t('travel.travelPaymentStatus'));
 
@@ -220,7 +259,7 @@ async function load(quiet = false) {
  */
 function paymentCancelled() {
   stopPolling();
-  router.push({name: 'travelBookingPayment', params: {id: props.orderId}});
+  router.push({name: routes.pay, params: {id: props.orderId}});
 }
 
 /**
@@ -256,22 +295,29 @@ onUnmounted(stopPolling);
               class="mt-6 cursor-pointer rounded-xl bg-brand-700 px-5 py-2.5 text-sm/6 font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-0"
           >{{ $t('common.tryAgain') }}</button>
         </div>
+        <!-- A flight's time to pay ran out and its seats were given back. The
+        payment waiting on them was cancelled with them, which is not a
+        payment that failed (SD-2408). -->
+        <FlightSeatsReleased v-else-if="isReleased" />
         <template v-else-if="status === 'details'">
+          <PayByCountdown v-if="secondsLeft !== null" :seconds-left="secondsLeft" class="mb-4" />
           <DepositAccountDetails :payment="payment" @paid="declaredSent = true" />
           <p v-if="cancelRefusal" class="mt-4 text-center text-sm/6 text-danger-700">{{ cancelRefusal }}</p>
           <CancelPaymentAction
               :order-id="orderId"
               :payment="payment"
+              :product="product"
               class="mt-4 text-center"
               @cancelled="paymentCancelled"
               @refused="cancelRefused"
           />
           <RouterLink
-              :to="{name: 'travelBooking', params: {id: orderId}}"
+              :to="{name: routes.booking, params: {id: orderId}}"
               class="mt-4 block text-center text-sm/6 font-medium text-gray-500 transition hover:text-gray-900"
           >{{ $t('travel.viewThisBooking') }}</RouterLink>
         </template>
         <template v-else>
+          <PayByCountdown v-if="secondsLeft !== null" :seconds-left="secondsLeft" class="mb-4" />
           <div class="flex flex-col items-center rounded-3xl bg-white px-8 pt-6 pb-10 text-center ring-1 ring-gray-200">
             <!-- The animations carry their own whitespace, which the crop removes. -->
             <PaymentCompleted v-if="status === 'paid' || status === 'refunded'" class="-my-12" />
@@ -286,12 +332,12 @@ onUnmounted(stopPolling);
             </p>
             <div class="mt-8 flex flex-col gap-2 sm:flex-row-reverse">
               <RouterLink
-                  :to="{name: 'travelBooking', params: {id: orderId}}"
+                  :to="{name: routes.booking, params: {id: orderId}}"
                   class="cursor-pointer rounded-xl bg-brand-700 px-5 py-2.5 text-sm/6 font-semibold text-white transition hover:bg-brand-800 focus-visible:outline-0"
               >{{ $t('travel.viewYourBooking') }}</RouterLink>
               <RouterLink
                   v-if="status === 'failed'"
-                  :to="{name: 'travelBookingPayment', params: {id: orderId}}"
+                  :to="{name: routes.pay, params: {id: orderId}}"
                   class="cursor-pointer rounded-xl px-5 py-2.5 text-sm/6 font-medium text-gray-600 ring-1 ring-gray-200 transition hover:text-gray-900 focus-visible:outline-0"
               >{{ $t('travel.tryPayingAgain') }}</RouterLink>
             </div>
@@ -303,6 +349,7 @@ onUnmounted(stopPolling);
                 v-if="payment && !declaredSent"
                 :order-id="orderId"
                 :payment="payment"
+                :product="product"
                 class="mt-6 w-full max-w-md"
                 @cancelled="paymentCancelled"
                 @refused="cancelRefused"
