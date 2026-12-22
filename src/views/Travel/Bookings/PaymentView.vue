@@ -546,6 +546,7 @@ function providerName(method) {
           <DepositAccountDetails
               v-if="activePayment?.hasAccountDetails"
               :payment="activePayment"
+              :shows-instruction="!isFlight"
               class="mt-4"
               @paid="paid"
           />

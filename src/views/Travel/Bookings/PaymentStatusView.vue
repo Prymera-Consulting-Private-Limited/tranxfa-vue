@@ -187,8 +187,10 @@ const note = computed(() => {
 
     default:
       // Sent to a deposit account: how long the money usually takes is the
-      // rail's to say.
-      if (payment.value?.clientPaymentAccount?.waitTimeMessage) {
+      // rail's to say. Not on a flight: the rail's words are written for
+      // transfers ("up to 24 hours"), and a flight's seats are released at
+      // pay_by, which the countdown above says (SD-2408 handout, 23 Dec).
+      if (!isFlight && payment.value?.clientPaymentAccount?.waitTimeMessage) {
         return payment.value.clientPaymentAccount.waitTimeMessage;
       }
 
@@ -301,7 +303,7 @@ onUnmounted(stopPolling);
         <FlightSeatsReleased v-else-if="isReleased" />
         <template v-else-if="status === 'details'">
           <PayByCountdown v-if="secondsLeft !== null" :seconds-left="secondsLeft" class="mb-4" />
-          <DepositAccountDetails :payment="payment" @paid="declaredSent = true" />
+          <DepositAccountDetails :payment="payment" :shows-instruction="!isFlight" @paid="declaredSent = true" />
           <p v-if="cancelRefusal" class="mt-4 text-center text-sm/6 text-danger-700">{{ cancelRefusal }}</p>
           <CancelPaymentAction
               :order-id="orderId"

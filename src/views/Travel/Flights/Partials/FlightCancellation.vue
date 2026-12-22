@@ -144,6 +144,19 @@ const isInProgress = computed(() => {
 
 const isRefused = computed(() => !isCancelled.value && !isInProgress.value && (answer.value?.state === 'REFUSED' || request.value?.state === 'REFUSED'));
 
+/**
+ * Once tickets exist a person arranges the void or refund with the office that
+ * issued them, which can take days (SD-2375): the tickets stay valid until it
+ * is confirmed, and nothing is owed yet.
+ */
+const inProgressBody = computed(() => {
+  if (isOnRecord.value) {
+    return t('flights.cancel.onRecordBody');
+  }
+
+  return props.order.isTicketed ? t('flights.cancel.requestedTicketedBody') : t('flights.cancel.inProgressBody');
+});
+
 // What was charged and what is owed, from the answer if this page asked, or
 // from the order's record of the request.
 const charged = computed(() => answer.value?.charged ?? request.value?.charged ?? null);
@@ -205,7 +218,7 @@ const hasWaitingPayment = computed(() => Boolean(props.order.waitingPayment));
         <ClockIcon class="mt-0.5 size-5 shrink-0" aria-hidden="true" />
         <div class="min-w-0">
           <p class="text-sm/6 font-medium text-gray-900">{{ $t('flights.cancel.inProgressTitle') }}</p>
-          <p class="mt-1 text-sm/6 text-gray-600">{{ isOnRecord ? $t('flights.cancel.onRecordBody') : $t('flights.cancel.inProgressBody') }}</p>
+          <p class="mt-1 text-sm/6 text-gray-600">{{ inProgressBody }}</p>
           <p v-if="requestedOn" class="mt-1.5 text-xs/5 text-gray-500">{{ $t('travel.cancellationRequested', {requestedOn}) }}</p>
         </div>
       </div>

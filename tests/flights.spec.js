@@ -107,8 +107,9 @@ const order = (overrides = {}) => ({
     is_paid: false,
     pay_by: soon(10, 'minutes'),
     next_step: null,
-    // The list's departs_at carries an offset that is not true.
-    flight: {record_locator: 'WRWVCJ', route: 'SYD to SIN', departs_at: '2027-03-10T22:00:00+00:00', travellers: 1},
+    // The list's departs_at carries an offset that is not true. The airline
+    // reference is null until the booking is paid (SD-2375).
+    flight: {record_locator: null, route: 'SYD to SIN', departs_at: '2027-03-10T22:00:00+00:00', travellers: 1},
     is_ticketed: false,
     ticketed_at: null,
     tickets: [],
@@ -562,7 +563,8 @@ describe('booking a quoted flight', () => {
         axios.post.mockResolvedValueOnce({status: 201, data: {
             ...unresolved,
             order: {id: 'order-1', reference: 'VO-1', state: 'CONFIRMED'},
-            booking: {...unresolved.booking, state: 'PNR-CREATED', record_locator: 'WRWVCJ', ticketing_deadline: soon(2, 'days'), pay_by: soon(15, 'minutes'), awaiting_confirmation: false},
+            // Book a Flight never sends the airline reference (SD-2375).
+            booking: {...unresolved.booking, state: 'PNR-CREATED', record_locator: null, ticketing_deadline: soon(2, 'days'), pay_by: soon(15, 'minutes'), awaiting_confirmation: false},
         }});
 
         await fillAndBook(wrapper);
@@ -696,6 +698,15 @@ describe('a flight booking on its page', () => {
         expect(wrapper.text()).not.toMatch(/refund/i);
     });
 
+    // Seats given back were never paid for and will not be (walked on Payvel
+    // staging, 21 Dec: a released booking's price read "What you're paying for").
+    it('heads the price of released seats as a price, not as something being paid for', async () => {
+        expect(heading(await bookingPage(released()), 'Price')).toBe(true);
+        expect(heading(await bookingPage(order({pay_by: soon(-1, 'minute')})), 'Price')).toBe(true);
+        expect(heading(await bookingPage(order()), "What you're paying for")).toBe(true);
+        expect(heading(await bookingPage(order({is_paid: true, pay_by: null})), 'What you paid for')).toBe(true);
+    });
+
     it('reads the order again when the time to pay runs out, and shows what happened', async () => {
         vi.useFakeTimers({toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date']});
         let reads = 0;
@@ -729,6 +740,26 @@ describe('a flight booking on its page', () => {
         expect(reads).toBe(3);
         expect(wrapper.text()).toContain('Paid. Tickets on the way');
         expect(wrapper.text()).not.toContain('Your seats were released');
+    });
+
+    // SD-2375: the api sends the airline reference only once the booking is
+    // paid. Before that the customer has our own reference and nothing called
+    // an airline reference.
+    it('shows our own reference and no airline reference before payment', async () => {
+        const wrapper = await bookingPage(order());
+
+        expect(wrapper.text()).toContain('VO-1');
+        expect(wrapper.text()).not.toContain('Airline reference');
+    });
+
+    it('shows the airline reference once paid', async () => {
+        const wrapper = await bookingPage(order({
+            is_paid: true,
+            pay_by: null,
+            flight: {record_locator: 'WRWVCJ', route: 'SYD to SIN', departs_at: '2027-03-10T22:00:00+00:00', travellers: 1},
+        }));
+
+        expect(wrapper.text()).toContain('Airline reference WRWVCJ');
     });
 
     it('says the booking could not be completed when it failed', async () => {
@@ -879,6 +910,23 @@ describe('a flight booking on its page', () => {
         });
 
         // refund_owed is owed, not sent.
+        // SD-2375: once tickets exist a person arranges the void or refund,
+        // which can take days. The tickets stay valid, and nothing is owed yet.
+        it('says a ticketed booking\'s cancellation is with a person, and shows no refund', async () => {
+            const wrapper = await bookingPage(order({
+                state: 'FULFILLED',
+                is_paid: true,
+                is_ticketed: true,
+                pay_by: null,
+                tickets: [{number: '1252315880276'}],
+                cancellation: {can_cancel_now: false, quote: null, requested: {state: 'REQUESTED', state_label: 'Requested', is_cancelled: false, requested_at: soon(-1, 'hour'), refund_sent: false, ...money('charged', 0), ...money('refund_owed', 23456)}},
+            }));
+
+            expect(wrapper.text()).toContain('We have your cancellation request. Your tickets are still valid until we confirm it, and we will tell you what comes back.');
+            expect(wrapper.text()).not.toContain('Refund owed to you');
+            expect(wrapper.text()).not.toContain('AUD 234.56');
+        });
+
         it('says what is owed once cancelled, and never that it was refunded', async () => {
             const wrapper = await bookingPage(order({
                 state: 'CANCELLED',
@@ -937,6 +985,40 @@ describe('paying for a flight', () => {
 
         return wrapper;
     }
+
+    // The deposit account's own words, written by the installation for money
+    // transfers, where a day is true.
+    const INSTRUCTION = 'Transfer to the PayID below. It may take up to 24 hours, depending on your bank.';
+    const WAIT = 'Thank you for payment. We will process the transfer as soon as we receive the money. It may take up to 24 hours.';
+
+    const waitingPayId = () => order({payments: [{
+        id: 'pay-1', state: 'PENDING', state_label: 'Pending', ...money('amount', 28000), method: 'PayID',
+        client_payment_account: {
+            id: 'account-1',
+            institution_name: 'Monoova',
+            instruction_text: INSTRUCTION,
+            payment_reference: 'REF-TEST',
+            wait_time_message: WAIT,
+            attributes: [{label: 'Pay ID', value: 'payid@example.test'}],
+        },
+    }]});
+
+    // SD-2408 handout, 23 Dec: on a flight the seats go back minutes after
+    // pay_by, so "up to 24 hours" says the opposite of the countdown.
+    it('leaves the account\'s own instructions off a flight payment, and keeps the countdown', async () => {
+        const wrapper = await screen(PaymentView, waitingPayId());
+
+        expect(wrapper.text()).toContain('Complete your payment');
+        expect(wrapper.text()).not.toContain(INSTRUCTION);
+        expect(wrapper.find('[role="timer"]').exists()).toBe(true);
+    });
+
+    it('says the page moves on by itself after "I\'ve made payment", not the account\'s wait', async () => {
+        const wrapper = await screen(PaymentStatusView, waitingPayId(), {path: '/travel/flights/booking/order-1/payment?sent=1'});
+
+        expect(wrapper.text()).not.toContain(WAIT);
+        expect(wrapper.text()).toContain("This updates on its own once your payment settles. You don't need to do anything.");
+    });
 
     it('counts down to pay_by above the methods, and never says the seats are held', async () => {
         const wrapper = await screen(PaymentView, order({pay_by: soon(5, 'minutes')}));
