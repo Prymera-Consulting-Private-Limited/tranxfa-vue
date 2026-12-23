@@ -2,6 +2,7 @@ import Money from "@/models/travel/money.js";
 import FlightBookingState from "@/enums/flight_booking_state.js";
 import FlightItinerary from "@/models/travel/flights/flight_itinerary.js";
 import FlightPriceLine from "@/models/travel/flights/flight_price_line.js";
+import FlightFare from "@/models/travel/flights/flight_fare.js";
 
 /**
  * What Book a Flight answered: the order the booking now belongs to, and the
@@ -73,6 +74,15 @@ class FlightBooking {
     travelers = [];
 
     /**
+     * The quote's fare, as booked (SD-2438): booking.fare. Null on a quote made
+     * before that. Nothing draws the Book answer, which moves straight on to
+     * paying or to the order, so the order's own fare is what is shown.
+     *
+     * @type {FlightFare|null}
+     */
+    fare = null;
+
+    /**
      * @type {FlightPriceLine[]}
      */
     breakdown = [];
@@ -123,6 +133,7 @@ class FlightBooking {
             lastName: traveler.last_name ?? null,
             type: traveler.type ?? null,
         }));
+        booking.fare = FlightFare.getInstance(held.fare ?? null);
         booking.breakdown = FlightPriceLine.getCollection(data.breakdown);
         booking.total = Money.getInstance(data, 'total');
 

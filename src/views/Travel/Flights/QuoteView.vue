@@ -6,10 +6,12 @@ import {useI18n} from 'vue-i18n';
 import CustomerLayout from '@/components/CustomerLayout.vue';
 import FlightItinerary from '@/views/Travel/Flights/Partials/FlightItinerary.vue';
 import FlightPriceLines from '@/views/Travel/Flights/Partials/FlightPriceLines.vue';
+import FlightFareSummary from '@/views/Travel/Flights/Partials/FlightFareSummary.vue';
 import TravellerForm from '@/views/Travel/Flights/Partials/TravellerForm.vue';
 import FlightQuote from '@/models/travel/flights/flight_quote.js';
 import FlightBooking from '@/models/travel/flights/flight_booking.js';
 import {useFlightUtils} from '@/composables/travel/flights/flight_utils.js';
+import {firstCabin} from '@/composables/travel/flights/fare_lines.js';
 import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils.js';
 import {ClockIcon, ExclamationTriangleIcon} from '@heroicons/vue/24/outline';
 
@@ -228,6 +230,17 @@ async function submit(payload) {
                     detailed
                 />
               </div>
+              <!-- SD-2438: what the fare is, as quoted. The booking shows the
+              same, written down here and never changed after. A quote made
+              before that has no fare and shows nothing. -->
+              <FlightFareSummary
+                  v-if="quote.fare"
+                  :fare="quote.fare"
+                  :cabin="firstCabin(quote.itineraries)"
+                  :label="$t('flights.fare.yourFare')"
+                  shows-cabin
+                  class="mt-6 border-t border-gray-100 pt-6"
+              />
             </section>
             <!-- Who is flying. Gone once the request could not be sent: that
             quote cannot be booked again. -->

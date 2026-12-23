@@ -8,6 +8,7 @@ import BookingPayments from '@/views/Travel/Bookings/Partials/BookingPayments.vu
 import DepositAccountDetails from '@/views/Travel/Bookings/Partials/DepositAccountDetails.vue';
 import FlightItinerary from '@/views/Travel/Flights/Partials/FlightItinerary.vue';
 import FlightPriceLines from '@/views/Travel/Flights/Partials/FlightPriceLines.vue';
+import FlightFareSummary from '@/views/Travel/Flights/Partials/FlightFareSummary.vue';
 import FlightCancellation from '@/views/Travel/Flights/Partials/FlightCancellation.vue';
 import FlightOrderState from '@/views/Travel/Flights/Partials/FlightOrderState.vue';
 import PayByCountdown from '@/views/Travel/Flights/Partials/PayByCountdown.vue';
@@ -20,6 +21,7 @@ import {safeReturnTo} from '@/composables/return_to.js';
 import {getCustomerMessage, reportUnexpectedError} from '@/composables/api_utils.js';
 import {orderRoutes, useOrderUtils} from '@/composables/travel/order_utils.js';
 import {FLIGHT_ORDER_POLL_MS} from '@/composables/travel/flights/flight_utils.js';
+import {firstCabin} from '@/composables/travel/flights/fare_lines.js';
 import {customerChannel, leaveCustomerChannel} from '@/realtime.js';
 import {
   CheckCircleIcon,
@@ -390,6 +392,16 @@ onUnmounted(() => {
                     detailed
                 />
               </div>
+              <!-- SD-2438: the fare as it was quoted. An order made before that
+              has no fare and shows nothing. -->
+              <FlightFareSummary
+                  v-if="order.fare"
+                  :fare="order.fare"
+                  :cabin="firstCabin(order.itineraries)"
+                  :label="$t('flights.fare.yourFare')"
+                  shows-cabin
+                  class="mt-6 border-t border-gray-100 pt-5"
+              />
             </section>
             <!-- Who is flying -->
             <section class="overflow-hidden rounded-2xl border border-gray-200 bg-white">

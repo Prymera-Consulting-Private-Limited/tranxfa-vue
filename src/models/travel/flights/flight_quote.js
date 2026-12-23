@@ -1,6 +1,7 @@
 import Money from "@/models/travel/money.js";
 import FlightItinerary from "@/models/travel/flights/flight_itinerary.js";
 import FlightPriceLine from "@/models/travel/flights/flight_price_line.js";
+import FlightFare from "@/models/travel/flights/flight_fare.js";
 import {getPassengers} from "@/models/travel/flights/flight_search.js";
 
 /**
@@ -68,6 +69,14 @@ class FlightQuote {
     validatingCarrier = null;
 
     /**
+     * What the fare is, written down when the quote was made and never changed
+     * after (SD-2438). Null on a quote made before that.
+     *
+     * @type {FlightFare|null}
+     */
+    fare = null;
+
+    /**
      * @type {FlightPriceLine[]}
      */
     breakdown = [];
@@ -97,6 +106,7 @@ class FlightQuote {
         quote.passengers = getPassengers(data.passengers);
         quote.itineraries = FlightItinerary.getCollection(data.itineraries);
         quote.validatingCarrier = data.validating_carrier ?? null;
+        quote.fare = FlightFare.getInstance(data.fare ?? null);
         quote.breakdown = FlightPriceLine.getCollection(data.breakdown);
         quote.total = Money.getInstance(data, 'total');
 

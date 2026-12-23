@@ -256,6 +256,44 @@ The recipient's name and mobile number are replaced with `Test Recipient` and
 `7000000`, and the receiving account number with `123456789`. Nothing else is
 changed.
 
+## Flights: what each fare is (captured)
+
+**Captured from a staging installation on 23 December 2026**, for SD-2438,
+against a console that sends a `fare` on every flight fare. A one-way search,
+Sydney to Melbourne on 24 February 2027 for one adult; then the fare options
+for two of its offers and for a Jetstar offer.
+
+| Fixture | Endpoint |
+| ------- | -------- |
+| `flights-search-syd-mel` | `POST /travel/flights/search`. The body itself, not wrapped in `data`. Trimmed to 7 of its 98 offers (`total_offers` still says 98), otherwise exactly as sent |
+| `flights-branded-fares-va-one-stop` | `GET /travel/flights/offer/{offer}/branded-fares` for offer `01a2a43b-e171-72d1-8470-263e3043a232`, VA515 + VA734 via OOL: Lt, Ch, Fl (economy) and Bu (business) |
+| `flights-branded-fares-qf-non-stop` | The same for offer `01a2a43b-e13a-732e-97b9-519cc8dad5b0`, QF439: Flex (economy), Bus and Jflx (business) |
+| `flights-branded-fares-none` | The same for a Jetstar offer: `fares` is `[]`. Jetstar offers none |
+
+Every search offer carries a fare, and every one of them has `refund` and
+`change` `NOT_STATED`, which the app shows as nothing at all, never as a no.
+The names are as sent: "Lite", "Red Edeal", "Choice", and `null` on all three
+Jetstar offers (JQ501, JQ509, JQ416 + JQ451), whose bags are `pieces` 0
+except JQ509's `weight` 20 `KG`.
+"Choice" (VA658 + VA284 via CBR) is the one with `varies_by_flight` true.
+
+The chosen search offer and the first fare option look alike and are not the
+same: the search's "Lite" is AUD 258.66 and the option "Lt" AUD 252.37. The
+app shows both.
+
+Quirks of the fare-options answer, all as sent, which is why the fare options
+draw the flights from the chosen search offer rather than from these:
+
+- `carrier.name` is the code (`"VA"`), not the airline's name.
+- `aircraft.name` is the code (`"73H"`).
+- Every arrival `terminal` is `null`.
+- Every itinerary `duration` is `null`.
+
+No quote, booking or order with a fare was captured: quoting is a write. An
+order made before the deploy reads `"fare": null`. The quote and order
+payloads in `tests/flight-fares.spec.js` are written by hand to the handout's
+shape, each carrying one of the captured fare objects above verbatim.
+
 ## Written by hand, not captured
 
 These could not be captured on the walk above. Each is written from the

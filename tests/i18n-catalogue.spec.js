@@ -148,6 +148,8 @@ const MIGRATED = [
   'src/views/Travel/Flights/Partials/AirportPicker.vue',
   'src/views/Travel/Flights/Partials/FareOptions.vue',
   'src/views/Travel/Flights/Partials/FlightCancellation.vue',
+  // SD-2438: what a fare is.
+  'src/views/Travel/Flights/Partials/FlightFareSummary.vue',
   'src/views/Travel/Flights/Partials/FlightItinerary.vue',
   'src/views/Travel/Flights/Partials/FlightOfferCard.vue',
   'src/views/Travel/Flights/Partials/FlightOrderCard.vue',
