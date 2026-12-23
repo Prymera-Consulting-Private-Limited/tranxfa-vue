@@ -1196,12 +1196,28 @@
       "outOfDate": "This fare is no longer available. Search again for current fares.",
       "couldNotPrice": "We couldn't confirm this fare with the airline. Choose another."
     },
+    "fare": {
+      "yourFare": "Your fare",
+      "noCheckedBag": "No checked bag",
+      "checkedBags": "{count} checked bag | {count} checked bags",
+      "checkedBagWeight": "{weight} {unit} checked bag",
+      "weightUnit": {
+        "KG": "kg",
+        "LB": "lb"
+      },
+      "freeChanges": "Free changes",
+      "changesForFee": "Changes for a fee",
+      "refundable": "Refundable",
+      "refundableForFee": "Refundable for a fee",
+      "variesByFlight": "Fare shown is for the first flight"
+    },
     "fares": {
       "title": "Fare options",
       "intro": "The airline offers these on the flights you chose. Each price is the total for everyone travelling.",
       "back": "Back to results",
       "option": "Option {number}",
-      "yourChoice": "Your choice"
+      "yourChoice": "Your choice",
+      "otherCabin": "Other fares"
     },
     "results": {
       "whereTo": "Where to?",

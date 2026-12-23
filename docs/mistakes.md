@@ -405,3 +405,33 @@ a stray branch could have been opened as a second promotion.
    from a new branch cut from the base branch's tip.
 
 **Status:** open — adopted on 9 Dec 2026, during SD-1736.
+
+---
+
+## PM-013 — A word-boundary guard read text that the DOM had run together
+
+**What happened:** SD-2438 added a guard that no fare ever draws the airline's
+brand code, written as `expect(wrapper.text()).not.toMatch(/\bLT\b/)`. The
+probe drew the code in a span beside the name, and the guard stayed green.
+`wrapper.text()` is the element's `textContent`, which joins neighbouring
+elements with nothing between them: the name "Lt" and the code "LT" read
+"LtLT", so `\b` never matched. A guard against "No refund" would have missed
+it the same way, run into the next line's icon name as "No refundinfo".
+
+**Root cause:** the text a guard reads is not the text a customer sees. Vue's
+whitespace handling drops a space that sits alone at the start of an element,
+and an icon drawn as a font ligature is a word in the DOM. A word boundary
+over joined-up text fails in the direction that reports success.
+
+**Cost or risk:** a guard that passes over the very thing it exists to stop.
+It was caught only because the guard was probed before it was trusted
+(PM-001).
+
+**SOP:** a guard that looks for a word in rendered markup reads each DOM text
+node on its own - a `TreeWalker` with `NodeFilter.SHOW_TEXT`, as
+`textNodes()` in `tests/flight-fares.spec.js` does - as well as, never instead
+of, the whole text. The probe for it draws the forbidden word in its own
+element beside another word, which is the shape real markup takes.
+
+**Status:** open — adopted in SD-2438; to be confirmed on the next guard that
+reads rendered text.

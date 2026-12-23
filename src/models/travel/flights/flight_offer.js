@@ -1,6 +1,7 @@
 import Money from "@/models/travel/money.js";
 import FlightItinerary from "@/models/travel/flights/flight_itinerary.js";
 import FlightPriceLine from "@/models/travel/flights/flight_price_line.js";
+import FlightFare from "@/models/travel/flights/flight_fare.js";
 
 /**
  * Something the customer can choose and then quote: a priced fare from Search
@@ -35,6 +36,14 @@ class FlightOffer {
      * @type {number|null}
      */
     seatsRemaining = null;
+
+    /**
+     * What the fare is (SD-2438). Null on a flight chosen by schedule, which
+     * has no fare until it is quoted.
+     *
+     * @type {FlightFare|null}
+     */
+    fare = null;
 
     /**
      * @type {FlightPriceLine[]}
@@ -82,6 +91,7 @@ class FlightOffer {
         offer.itineraries = FlightItinerary.getCollection(data.itineraries);
         offer.validatingCarriers = Array.isArray(data.validating_carriers) ? data.validating_carriers : [];
         offer.seatsRemaining = Number.isInteger(data.seats_remaining) ? data.seats_remaining : null;
+        offer.fare = FlightFare.getInstance(data.fare ?? null);
         offer.breakdown = FlightPriceLine.getCollection(data.breakdown);
         offer.total = 'total' in data ? Money.getInstance(data, 'total') : null;
 

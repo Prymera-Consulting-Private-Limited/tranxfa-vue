@@ -3,6 +3,7 @@ import OrderCancellation from "@/models/travel/orders/order_cancellation.js";
 import OrderPayment from "@/models/travel/orders/order_payment.js";
 import FlightItinerary from "@/models/travel/flights/flight_itinerary.js";
 import FlightPriceLine from "@/models/travel/flights/flight_price_line.js";
+import FlightFare from "@/models/travel/flights/flight_fare.js";
 
 /**
  * One flight order. The list and the single-order call answer with the same
@@ -92,6 +93,14 @@ class FlightOrder {
      * @type {FlightItinerary[]}
      */
     itineraries = [];
+
+    /**
+     * The fare as it was quoted, never changed after (SD-2438). Sent on the
+     * single order; null on one made before that.
+     *
+     * @type {FlightFare|null}
+     */
+    fare = null;
 
     /**
      * @type {Array<{name: string|null, type: string|null}>}
@@ -287,6 +296,7 @@ class FlightOrder {
         order.ticketedAt = data.ticketed_at ?? null;
         order.tickets = (data.tickets ?? []).map(ticket => ({number: ticket.number ?? null})).filter(ticket => ticket.number);
         order.itineraries = FlightItinerary.getCollection(data.itineraries);
+        order.fare = FlightFare.getInstance(data.fare ?? null);
         order.travellers = (data.travellers ?? []).map(traveller => ({
             name: traveller.name ?? null,
             type: traveller.type ?? null,
