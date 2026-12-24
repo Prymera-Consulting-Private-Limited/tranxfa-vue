@@ -1,12 +1,17 @@
 <script setup>
+import {ref, useId} from 'vue';
 import Spinner from '@/components/Spinner.vue';
 import FlightOffer from '@/models/travel/flights/flight_offer.js';
 import FlightItinerary from '@/views/Travel/Flights/Partials/FlightItinerary.vue';
+import FlightDetails from '@/views/Travel/Flights/Partials/FlightDetails.vue';
+import {ChevronDownIcon} from '@heroicons/vue/24/outline';
 
 /**
  * One fare from a search, or one flight from a schedule. A priced fare shows
  * its price as a guide: the quote that follows confirms it or corrects it. A
  * flight from the schedule has no price until it is quoted.
+ *
+ * SD-2450: its flight details open under it, closed until asked for.
  */
 defineProps({
   offer: {
@@ -32,6 +37,11 @@ defineProps({
 });
 
 defineEmits(['select']);
+
+const isOpen = ref(false);
+
+// Names the panel for the button that opens it, one per card on the page.
+const panelId = useId();
 </script>
 
 <template>
@@ -65,6 +75,24 @@ defineEmits(['select']);
           <Spinner v-if="isBusy" class="size-4" />
           {{ isBusy ? $t('flights.offer.checkingPrice') : $t('flights.offer.select') }}
         </button>
+      </div>
+    </div>
+    <!-- SD-2450: the flights one by one, and what the fare is. The panel is
+    always in the page so the button always names it; what is in it is drawn
+    only once it is opened. -->
+    <div class="border-t border-gray-100 px-5 py-3">
+      <button
+          type="button"
+          :aria-expanded="isOpen"
+          :aria-controls="panelId"
+          @click="isOpen = !isOpen"
+          class="inline-flex cursor-pointer items-center gap-1 rounded-lg text-sm/6 font-medium text-brand-700 transition hover:text-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+      >
+        {{ $t('flights.details.title') }}
+        <ChevronDownIcon :class="[isOpen ? 'rotate-180' : '', 'size-4 transition']" aria-hidden="true" />
+      </button>
+      <div :id="panelId">
+        <FlightDetails v-if="isOpen" :offer="offer" class="mt-3" />
       </div>
     </div>
   </article>

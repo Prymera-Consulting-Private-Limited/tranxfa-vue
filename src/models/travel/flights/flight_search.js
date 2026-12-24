@@ -44,6 +44,21 @@ class FlightSearch {
     passengers = {adults: 0, children: 0, infants: 0};
 
     /**
+     * The one currency every price in a search answer is in, and its decimal
+     * places, both as the answer states them. Only the price filter's slider
+     * reads them (SD-2450); every price shown is the api's own string. Null on
+     * a schedule, which has no prices, or when the answer leaves them out.
+     *
+     * @type {string|null}
+     */
+    currency = null;
+
+    /**
+     * @type {number|null}
+     */
+    currencyDecimalPlaces = null;
+
+    /**
      * Priced fares, cheapest first, or the flights on a schedule in the order
      * the airline lists them. An empty list is an ordinary answer.
      *
@@ -66,6 +81,8 @@ class FlightSearch {
     static getInstance(data) {
         const search = FlightSearch.getSearch(data.search ?? {});
 
+        search.currency = typeof data.currency === 'string' && data.currency !== '' ? data.currency : null;
+        search.currencyDecimalPlaces = Number.isInteger(data.currency_decimal_places) ? data.currency_decimal_places : null;
         search.offers = FlightOffer.getCollection(data.offers);
 
         return search;

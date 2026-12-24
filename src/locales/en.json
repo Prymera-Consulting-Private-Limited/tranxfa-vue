@@ -1179,13 +1179,15 @@
       "direct": "Direct",
       "stops": "{count} stop | {count} stops",
       "via": "via {airports}",
+      "stopsVia": "{stops} {via}",
       "daysLater": "arrives {count} day later | arrives {count} days later",
       "operatedBy": "Operated by {carrier}",
       "departs": "Departs",
       "arrives": "Arrives",
       "terminal": "Terminal {terminal}",
       "changeAt": "Change planes at {airport}",
-      "changeAtFor": "Change planes at {airport}, {time} on the ground"
+      "changeAtFor": "Change planes at {airport}, {time} on the ground",
+      "changeOfTerminal": "Change of terminal"
     },
     "offer": {
       "totalForEveryone": "Total for all travellers",
@@ -1195,6 +1197,10 @@
       "checkingPrice": "Checking the price…",
       "outOfDate": "This fare is no longer available. Search again for current fares.",
       "couldNotPrice": "We couldn't confirm this fare with the airline. Choose another."
+    },
+    "details": {
+      "title": "Flight details",
+      "fare": "Fare"
     },
     "fare": {
       "yourFare": "Your fare",
@@ -1236,7 +1242,54 @@
       "noneBody": "Nothing flies this route on that date. Try another date or a nearby airport.",
       "noneScheduleBody": "Nothing on this route leaves at or after that time. Try an earlier time or another date.",
       "expired": "These results are out of date. Search again to see current fares.",
-      "searchAgain": "Search again"
+      "searchAgain": "Search again",
+      "faresShowing": "Showing {matchCount} of {totalCount} fare | Showing {matchCount} of {totalCount} fares",
+      "flightsShowing": "Showing {matchCount} of {totalCount} flight | Showing {matchCount} of {totalCount} flights",
+      "priceHintSorted": "The airline confirms the price when you choose.",
+      "scheduleHintSorted": "Each flight is priced when you choose it.",
+      "noneMatchTitle": "No fares match your filters",
+      "noneMatchScheduleTitle": "No flights match your filters",
+      "noneMatchBody": "Try clearing a filter or raising a limit.",
+      "clearFilters": "Clear filters"
+    },
+    "filters": {
+      "title": "Filters",
+      "matchOfTotal": "{matchCount} of {totalCount}",
+      "faresMatching": "{matchCount} of {totalCount} fare | {matchCount} of {totalCount} fares",
+      "flightsMatching": "{matchCount} of {totalCount} flight | {matchCount} of {totalCount} flights",
+      "clearAll": "Clear all",
+      "stops": "Stops",
+      "nonStop": "Non-stop",
+      "oneStop": "1 stop",
+      "twoOrMoreStops": "2+ stops",
+      "price": "Price",
+      "upToPrice": "up to {currency} {maxPrice}",
+      "maximumPrice": "Highest price",
+      "airlines": "Airlines",
+      "leaving": "Leaving {airport}",
+      "arriving": "Arriving {airport}",
+      "departureTime": "Departure time",
+      "arrivalTime": "Arrival time",
+      "earlyMorning": "Early morning",
+      "morning": "Morning",
+      "afternoon": "Afternoon",
+      "evening": "Evening",
+      "bandHours": "{start} to {end}",
+      "journeyTime": "Journey time",
+      "maximumJourneyTime": "Longest journey time",
+      "connectionTime": "Connection time",
+      "maximumConnectionTime": "Longest connection time",
+      "upTo": "up to {value}",
+      "connectingAirports": "Connecting airports",
+      "showAll": "Show all {count}",
+      "showFewer": "Show fewer"
+    },
+    "sort": {
+      "label": "Sort by",
+      "cheapest": "Cheapest",
+      "fastest": "Fastest",
+      "earliest": "Earliest departure",
+      "latest": "Latest departure"
     },
     "price": {
       "title": "Price",

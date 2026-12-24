@@ -23,10 +23,11 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // and how the airline marked changes and refunds.
 //
 // The search and fare-option answers here are real, captured from a staging
-// installation on 23 Dec 2026 (tests/fixtures/README.md). No quote with a
-// fare was captured - quoting is a write - so the quote and order payloads
-// below are written by hand to the handout's shapes, each carrying a captured
-// fare object verbatim.
+// installation on 23 Dec 2026, and one quote is real too: made there the same
+// day from the VA one-stop's Fl fare option (tests/fixtures/README.md). No
+// order with a fare was captured, so the order payloads below are written by
+// hand to the handout's shapes, as are the quotes the guards and the edge
+// cases need, each carrying a captured fare object verbatim.
 //
 // Four rules this spec holds, from the backend's handout:
 //   1. NOT_STATED is not a no: no line, and never "Non-refundable". A marking
@@ -51,6 +52,8 @@ const {default: FlightOrder} = await import('@/models/travel/flights/flight_orde
 const lines = await import('@/composables/travel/flights/fare_lines.js');
 const {default: FlightFareSummary} = await import('@/views/Travel/Flights/Partials/FlightFareSummary.vue');
 const {default: FareOptions} = await import('@/views/Travel/Flights/Partials/FareOptions.vue');
+const {default: FlightDetails} = await import('@/views/Travel/Flights/Partials/FlightDetails.vue');
+const {default: FlightOfferCard} = await import('@/views/Travel/Flights/Partials/FlightOfferCard.vue');
 const {default: SearchView} = await import('@/views/Travel/Flights/IndexView.vue');
 const {default: QuoteView} = await import('@/views/Travel/Flights/QuoteView.vue');
 const {default: BookingView} = await import('@/views/Travel/Flights/Bookings/ItemView.vue');
@@ -70,6 +73,11 @@ const sourceFiles = (dir) => readdirSync(dir, {withFileTypes: true}).flatMap((en
 const SEARCH = () => fixture('flights-search-syd-mel');
 const VA = () => fixture('flights-branded-fares-va-one-stop');
 const QF = () => fixture('flights-branded-fares-qf-non-stop');
+
+// The quote made from VA's Fl option. Its hold lapsed 15 minutes after it was
+// made, so the page would draw it as lapsed; it is moved on here, as the
+// search is below, and nothing else is touched.
+const QUOTE = () => ({...fixture('flights-quote-va-fl'), expires_at: moment().add(10, 'minutes').toISOString()});
 
 // The VA515 + VA734 one-stop via OOL, whose fare options are VA's capture,
 // and QF439, whose are QF's.
@@ -136,9 +144,11 @@ const MARKINGS = ['as sent', 'NOT_STATED', 'UNKNOWN_FUTURE_VALUE'];
 const marked = (raw, marking) => marking === 'as sent' ? raw : {...raw, fare: {...raw.fare, refund: marking, change: marking}};
 
 // Every screen that draws a fare, which the guards below read whole.
+// SD-2450: a result's flight details, opened from its card on the results.
 const FARE_SCREENS = [
     'src/views/Travel/Flights/Bookings/ItemView.vue',
     'src/views/Travel/Flights/Partials/FareOptions.vue',
+    'src/views/Travel/Flights/Partials/FlightDetails.vue',
     'src/views/Travel/Flights/QuoteView.vue',
 ];
 
@@ -266,11 +276,13 @@ const drawn = (offer) => keep(mount(FlightFareSummary, {
 
 const options = (offer, fares, busyId = null) => keep(mount(FareOptions, {props: {offer, fares, busyId}}));
 
-async function review(data) {
-    answerGets({[`${BASE}/quote/quote-1`]: data, '/client/v1/countries': {data: []}});
+const details = offer => keep(mount(FlightDetails, {props: {offer}}));
 
-    const router = await routerAt('/travel/flights/quote/quote-1');
-    const wrapper = keep(mount(QuoteView, {props: {quoteId: 'quote-1'}, global: {plugins: [router], stubs: LAYOUT}}));
+async function review(data) {
+    answerGets({[`${BASE}/quote/${data.id}`]: data, '/client/v1/countries': {data: []}});
+
+    const router = await routerAt(`/travel/flights/quote/${data.id}`);
+    const wrapper = keep(mount(QuoteView, {props: {quoteId: data.id}, global: {plugins: [router], stubs: LAYOUT}}));
     await flushPromises();
 
     return wrapper;
@@ -408,7 +420,17 @@ describe('a fare, read from the api', () => {
         const fare = vaRaw(2).fare;
         const flights = vaRaw(2).itineraries;
 
-        expect(FlightQuote.getInstance(quote(fare, flights)).fare.name).toBe('Fl');
+        // The quote is the one captured, made from VA's Fl option: that
+        // option's fare, read the same way.
+        expect(FlightQuote.getInstance(QUOTE()).fare).toEqual(Object.assign(new FlightFare(), {
+            name: 'Fl',
+            cabin: 'ECONOMY',
+            checkedBags: {pieces: 1, weight: null, weightUnit: null},
+            refund: 'FEE',
+            change: 'NO_FEE',
+            variesByFlight: false,
+        }));
+        expect(FlightQuote.getInstance(QUOTE()).fare).toEqual(FlightOffer.getInstance(vaRaw(2)).fare);
         expect(FlightOrder.getInstance(order(fare, flights)).fare.name).toBe('Fl');
         expect(FlightBooking.getInstance({order: {id: 'order-1'}, booking: {state: 'PNR-CREATED', fare}}).fare.name).toBe('Fl');
 
@@ -543,7 +565,11 @@ describe('a fare never says more than the airline marked', () => {
         }
     });
 
+    // The captured quote first, then every captured fare on a quote written
+    // around it.
     it.each(MARKINGS)('says neither on the review, marked %s', async (marking) => {
+        expect(everythingSaid(await review(marked(QUOTE(), marking))).filter(text => NEVER_SAID.test(text)), 'the captured quote').toEqual([]);
+
         for (const {source, raw} of everyCapturedFare()) {
             const {fare, itineraries} = marked(raw, marking);
             const wrapper = await review(quote(fare, itineraries));
@@ -556,6 +582,16 @@ describe('a fare never says more than the airline marked', () => {
         for (const {source, raw} of everyCapturedFare()) {
             const {fare, itineraries} = marked(raw, marking);
             const wrapper = await booking(order(fare, itineraries));
+
+            expect(everythingSaid(wrapper).filter(text => NEVER_SAID.test(text)), `${source} ${raw.id}`).toEqual([]);
+        }
+    });
+
+    // SD-2450: a result's flight details. Only search offers open there, but
+    // every captured fare is given, as on the other screens.
+    it.each(MARKINGS)('says neither in a result\'s flight details, marked %s', (marking) => {
+        for (const {source, raw} of everyCapturedFare()) {
+            const wrapper = details(FlightOffer.getInstance(marked(raw, marking)));
 
             expect(everythingSaid(wrapper).filter(text => NEVER_SAID.test(text)), `${source} ${raw.id}`).toEqual([]);
         }
@@ -606,6 +642,8 @@ describe('a fare never says more than the airline marked', () => {
     });
 
     it('never draws a brand code on the review', async () => {
+        expect(codesDrawn(await review(QUOTE()), [QUOTE()]), 'the captured quote').toEqual([]);
+
         for (const {source, raw} of everyCapturedFare()) {
             expect(codesDrawn(await review(quote(raw.fare, raw.itineraries)), [raw]), `${source} ${raw.id}`).toEqual([]);
         }
@@ -614,6 +652,12 @@ describe('a fare never says more than the airline marked', () => {
     it('never draws a brand code on the booking', async () => {
         for (const {source, raw} of everyCapturedFare()) {
             expect(codesDrawn(await booking(order(raw.fare, raw.itineraries)), [raw]), `${source} ${raw.id}`).toEqual([]);
+        }
+    });
+
+    it('never draws a brand code in a result\'s flight details', () => {
+        for (const {source, raw, offer} of everyCapturedFare()) {
+            expect(codesDrawn(details(offer), [raw]), `${source} ${raw.id}`).toEqual([]);
         }
     });
 
@@ -906,24 +950,58 @@ describe('choosing a captured fare from the results', () => {
         expect(router.currentRoute.value.name).toBe('flightQuote');
     });
 
-    // SD-2450 adds the fare lines to the results. Until then the cards carry
-    // none, so the lines are first read on the fare options. The words are
+    // The button under each card that opens its flight details.
+    const detailsToggles = wrapper => wrapper.findAll('article button[aria-controls]');
+
+    // SD-2450 draws each fare in its card's flight details, which stay closed
+    // until asked for, and draw nothing until then. A closed card carries no
+    // fare lines, so the results read as journeys and prices. The words are
     // read as well as the component, so a card that drew fareLines() itself
     // is caught too.
-    it('draws no fare lines on the results themselves', async () => {
+    it('draws no fare lines on a closed result card', async () => {
         const {wrapper} = await results({});
 
         expect(wrapper.findAll('article')).toHaveLength(7);
+        expect(detailsToggles(wrapper).map(toggle => toggle.attributes('aria-expanded'))).toEqual(Array(7).fill('false'));
         expect(wrapper.findAllComponents(FlightFareSummary)).toHaveLength(0);
         expect(wrapper.text()).not.toMatch(/checked bag|free changes|changes for a fee|refundable|first flight/i);
+    });
+
+    // Opened, each card says its own fare as its fare options card would: the
+    // name and the bag, and on the Choice fare the first-flight note. Every
+    // search offer's refund and change are NOT_STATED, so nothing is said of
+    // either - least of all a refusal.
+    it('draws each fare\'s name and bag in its opened flight details, and no refusal', async () => {
+        const {wrapper} = await results({});
+
+        for (const toggle of detailsToggles(wrapper)) {
+            await toggle.trigger('click');
+        }
+
+        const cards = wrapper.findAllComponents(FlightOfferCard);
+        expect(cards.map(card => card.props('offer').id)).toEqual(SEARCH().offers.map(raw => raw.id));
+
+        for (const card of cards) {
+            const id = card.props('offer').id;
+            const summary = card.findComponent(FlightFareSummary);
+
+            expect(summary.text(), id).toContain('Fare');
+            expect(titleOf(summary), id).toBe(SAYS[id].title);
+            expect(linesOf(summary), id).toEqual(SAYS[id].lines);
+            expect(linesOf(summary).filter(line => /refund|change/i.test(line)), id).toEqual([]);
+        }
+
+        expect(everythingSaid(wrapper).filter(text => NEVER_SAID.test(text))).toEqual([]);
     });
 });
 
 // --- The review and the booking ------------------------------------------------
 
 describe('the fare on the review', () => {
+    // The captured quote, made from VA's Fl option: that option card's name
+    // and lines, with the cabin now said beside the name.
     it('says the quoted fare\'s name beside its cabin, and its lines', async () => {
-        const wrapper = await review(quote(vaRaw(2).fare, vaRaw(2).itineraries));
+        const wrapper = await review(QUOTE());
         const summary = wrapper.findComponent(FlightFareSummary);
 
         expect(summary.text()).toContain('Your fare');
@@ -948,14 +1026,16 @@ describe('the fare on the review', () => {
         expect(titleOf(wrapper.findComponent(FlightFareSummary))).toBe('Bu · Business');
     });
 
-    // Every captured fare names its cabin, so this one is Fl with its cabin
-    // taken off: the flights' economy is said in its place, beside the name
-    // or as the title.
+    // Every captured fare names its cabin, so this is the captured quote with
+    // its fare's cabin taken off: the flights' economy is said in its place,
+    // beside the name or as the title.
     it('takes its flights\' cabin for a fare that names none', async () => {
-        const named = await review(quote({...vaRaw(2).fare, cabin: null}, vaRaw(2).itineraries));
+        const captured = QUOTE();
+
+        const named = await review({...captured, fare: {...captured.fare, cabin: null}});
         expect(titleOf(named.findComponent(FlightFareSummary))).toBe('Fl · Economy');
 
-        const unnamed = await review(quote({...vaRaw(2).fare, name: null, cabin: null}, vaRaw(2).itineraries));
+        const unnamed = await review({...captured, fare: {...captured.fare, name: null, cabin: null}});
         expect(titleOf(unnamed.findComponent(FlightFareSummary))).toBe('Economy');
     });
 

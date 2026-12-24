@@ -289,10 +289,23 @@ draw the flights from the chosen search offer rather than from these:
 - Every arrival `terminal` is `null`.
 - Every itinerary `duration` is `null`.
 
-No quote, booking or order with a fare was captured: quoting is a write. An
-order made before the deploy reads `"fare": null`. The quote and order
-payloads in `tests/flight-fares.spec.js` are written by hand to the handout's
-shape, each carrying one of the captured fare objects above verbatim.
+One quote was captured as well, `flights-quote-va-fl`:
+`GET /travel/flights/quote/{quote}` for a quote made on a staging installation
+on 23 December 2026 from the Fl fare option of VA515 + VA734 via OOL. Like the
+search, it is the body itself, not wrapped in `data`, and it is exactly as
+sent. Its fare is Fl, `ECONOMY`, `pieces` 1, `refund` `FEE`, `change`
+`NO_FEE`: the same object as the Fl option's, as are its price lines and its
+total of AUD 393.70. It carries the fare-options quirks above: `carrier.name`
+is `"VA"`, `aircraft.name` is `"73H"`, both arrival terminals are `null` and
+the itinerary's `duration` is `null`. Its hold lapsed 15 minutes after it was
+made, so `tests/flight-fares.spec.js` moves `expires_at` on before drawing the
+review, and touches nothing else.
+
+No booking or order with a fare was captured. An order made before the deploy
+reads `"fare": null`. The order payloads in `tests/flight-fares.spec.js`, and
+the quotes its guards and edge cases build around each captured fare, are
+written by hand to the handout's shape, each carrying one of the captured fare
+objects above verbatim.
 
 ## Written by hand, not captured
 

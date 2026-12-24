@@ -435,3 +435,27 @@ element beside another word, which is the shape real markup takes.
 
 **Status:** open — adopted in SD-2438; to be confirmed on the next guard that
 reads rendered text.
+
+---
+
+## PM-014 — A guard against a call missed the same call made optionally
+
+**What happened:** SD-2450 added a guard that the flight filters never read a
+time in the browser's zone. Its first version matched `.tz(`, and a probe
+that made the same call optionally, `.tz?.(`, passed it. The
+same miss happened before: the analytics rule matched `fbq(` and not
+`fbq?.(`. Twice is a pattern, not a slip.
+
+**Root cause:** a source guard is written against the call the author
+imagines, and optional chaining is a second spelling of every call. A regex
+for `name(` does not match `name?.(`, and nothing fails to say so.
+
+**Cost or risk:** a guard that stays green over the very call it forbids, in
+the shape newer code most often takes.
+
+**SOP:** a guard that forbids a call matches `name(?:\?\.)?\(`, and its probe
+breaks it both ways: once as `name(` and once as `name?.(`. Both probes must
+turn it red before it is trusted (PM-001).
+
+**Status:** open — adopted in SD-2450; to be confirmed on the next source
+guard.
