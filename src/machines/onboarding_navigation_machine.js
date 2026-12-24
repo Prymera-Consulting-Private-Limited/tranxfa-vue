@@ -124,7 +124,7 @@ export const onboardingNavigationMachine = createMachine({
                     // in `optional` mode that difference decides whether the
                     // step is ever seen - addressSettled() is true from the
                     // start when the customer may skip, so a mobileNumberInput
-                    // branch placed first swallows the step entirely. quiqsend
+                    // branch placed first swallows the step entirely. One brand
                     // hit this and reordered by hand on its branch.
                     {
                         target: 'addressInformation',

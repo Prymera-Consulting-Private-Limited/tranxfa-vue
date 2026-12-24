@@ -63,7 +63,7 @@ describe('a wallet load refused because the payment collides', () => {
         const held = await declareAndCollide({reason: 'account_held'});
         expect(held.text()).toContain("Another payment is still holding your account while we wait for it. Pay or cancel that payment first, or try again later. Changing the amount won't help.");
         // SD-1261: the hold lasts as long as the deployment sets, 30 hours on
-        // Payvel, so our own words never name a time.
+        // one installation, so our own words never name a time.
         expect(held.text()).not.toMatch(/hour/i);
         expect(held.text()).not.toContain('Change the amount and try again.');
     });

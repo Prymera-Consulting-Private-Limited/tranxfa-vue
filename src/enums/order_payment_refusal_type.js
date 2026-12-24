@@ -11,7 +11,7 @@ const OrderPaymentRefusalType = Object.freeze({
     // The deposit account is held for another payment, whatever its amount. It
     // clears when that payment is paid or cancelled. The provider lets go on
     // its own in the end, but when is the deployment's setting (30 hours on
-    // Payvel), so no screen ever promises a time (SD-1261).
+    // one installation), so no screen ever promises a time (SD-1261).
     ACCOUNT_HELD: 'account_held',
     // Another open payment already expects this exact amount. A hotel price
     // cannot change, so only paying or cancelling the other one clears it.

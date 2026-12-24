@@ -2,7 +2,7 @@
 # Port the KYC review/teardown fix onto one brand branch.
 #
 # Three-way merge, never wholesale copy. A first version of this script took
-# main's files as-is, and on salvtech - a Spanish deployment, on a production
+# main's files as-is, and on one brand - a Spanish deployment, on a production
 # branch - that silently turned "Continuar" back into "Continue" and lang: "es"
 # back into "en". The brands do carry their own edits in these files; they are
 # just small enough to miss.

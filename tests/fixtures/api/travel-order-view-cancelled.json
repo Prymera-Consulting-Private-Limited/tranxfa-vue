@@ -142,15 +142,15 @@
         "institution_name": "Monoova",
         "instruction_text": "To complete your payment, please transfer funds to the bank account listed below. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
         "wait_time_message": "Thank you for payment. We will process the transfer as soon as we receive the money. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
-        "payment_reference": "SP2512955",
+        "payment_reference": "XX0000000",
         "attributes": [
           {
             "key": "Account Name",
-            "value": "PAYVEL PTY LTD"
+            "value": "Test Collections Pty Ltd"
           },
           {
             "key": "BSB",
-            "value": "802-985"
+            "value": "000-000"
           },
           {
             "key": "Account Number",

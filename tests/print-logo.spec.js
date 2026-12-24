@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {readdirSync, readFileSync} from 'node:fs';
 
-// SD-1710: Xenvia's customers save transaction pages as PDF receipts, and
+// SD-1710: one brand's customers save transaction pages as PDF receipts, and
 // every one came out with a broken logo. It was not broken. The header shows
 // the reversed logo (white lettering) on the brand-coloured bar, that colour
 // is a background, and browsers drop backgrounds when printing - so the

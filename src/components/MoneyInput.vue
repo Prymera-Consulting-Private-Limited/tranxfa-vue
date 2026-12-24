@@ -18,15 +18,15 @@ import Country from "@/models/country.js";
  * and a masking library. Any re-render of the component (an error list reset,
  * a pending flag) made Vue write the parent's old amount back into the field,
  * so a customer typing 123.45 watched it snap to 0.50 and back while the quote
- * was in flight - the mismatched send/receive pair a Xenvia client reported
- * from production. The mask also filled digits from the cents end, so typing
- * 200 meant $2.00.
+ * was in flight - the mismatched send/receive pair a client reported from
+ * one brand's production. The mask also filled digits from the cents end, so
+ * typing 200 meant $2.00.
  *
  * Now the field keeps its own text. The parent's amount is written in only
  * when the field is not focused, or when the parent answers with a different
  * number (a clamped maximum, for instance). Typing is ordinary: 200 is 200.
  *
- * Ported from app.payvel.com.au's MoneyInput.vue (commit 643020b), which
+ * Ported from the sister white-label's MoneyInput.vue (commit 643020b), which
  * carried this fix in production before it reached this repo.
  */
 

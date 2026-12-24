@@ -14,9 +14,9 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // has succeeded (is_paid) and what the booking is waiting on the customer to
 // do (next_step), and words the state accordingly (SD-1230, console #646).
 //
-// The price-locked and complete order views are captured from Payvel staging;
-// the awaiting-hotel one is written from the console's code, because that state
-// lasts a minute or two - see tests/fixtures/README.md.
+// The price-locked and complete order views are captured from a staging
+// installation; the awaiting-hotel one is written from the console's code,
+// because that state lasts a minute or two - see tests/fixtures/README.md.
 setActivePinia(createPinia());
 
 const axios = (await import('axios')).default;
@@ -46,9 +46,9 @@ afterEach(() => {
     vi.clearAllMocks();
 });
 
-// The price-locked booking was captured twice on Payvel staging: once while
-// a Bank Transfer payment waited on it (deposit-pending), and once after that
-// payment was cancelled (price-locked). These are its attempts the first time:
+// The price-locked booking was captured twice on a staging installation: once
+// while a Bank Transfer payment waited on it (deposit-pending), and once after
+// that payment was cancelled (price-locked). These are its attempts the first time:
 // two that failed, then the open one, with its account details.
 const waitingPayments = () => fixture('travel-order-view-deposit-pending').payments;
 

@@ -6,7 +6,7 @@ import {readdirSync, readFileSync} from 'node:fs';
 // themselves in that row, so one taller than the window - the onboarding country
 // grid on a laptop at 150% display scaling, about 1280x580 - overflowed above the
 // top, where nothing can scroll to it, and the image ended a window down the
-// page. Xenvia's client could only see the whole screen at 33% zoom.
+// page. One brand's client could only see the whole screen at 33% zoom.
 //
 // The row now grows with its content, and the image stays one window tall and
 // pinned while the form scrolls. This holds that for every such screen. It reads

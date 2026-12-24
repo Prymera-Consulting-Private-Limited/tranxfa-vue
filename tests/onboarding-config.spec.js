@@ -118,7 +118,7 @@ describe('address collection is optional', () => {
 });
 
 // SD-1150. Three deployments wanted three answers and a boolean holds two, so
-// quiqsend stopped using the flag and rewrote both machines on its branch -
+// one brand stopped using the flag and rewrote both machines on its branch -
 // down to a "Skip for now" button and its own copy. `optional` is that
 // behaviour, moved here, so the fork can go away and a merge from main stops
 // threatening to revert it.
@@ -187,9 +187,9 @@ describe('address collection has three modes', () => {
         expect(addressCollection()).toBe('required');
     });
 
-    // payvel's Amplify environment sets the old boolean today, and payvel has
-    // no AddressInformation component - ignoring it here would point that
-    // deployment at a screen that does not exist.
+    // The sister white-label's Amplify environment sets the old boolean today,
+    // and that build has no AddressInformation component - ignoring it here
+    // would point that deployment at a screen that does not exist.
     it.each([
         ['false', 'omitted'], ['0', 'omitted'], ['no', 'omitted'],
         ['true', 'required'], ['1', 'required'],

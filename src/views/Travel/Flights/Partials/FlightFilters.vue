@@ -1,5 +1,5 @@
 <script setup>
-import {computed, ref, watch} from 'vue';
+import {computed, nextTick, ref, watch} from 'vue';
 import {useI18n} from 'vue-i18n';
 import {AdjustmentsHorizontalIcon, ChevronDownIcon} from '@heroicons/vue/24/outline';
 import {formatMoney} from '@/composables/travel/hotels/hotel_utils.js';
@@ -129,8 +129,16 @@ function setCeiling(section, value) {
   update({[section.key]: ceiling >= section.range.max ? null : ceiling});
 }
 
-function clear() {
+const panelHeading = ref(null);
+
+// Clear all goes as soon as nothing is chosen, and focus would go with it to
+// the page itself, so a keyboard or screen reader user would start again from
+// the top. It is handed to the panel's heading instead, which stays.
+async function clear() {
   emit('update:filters', getFilters());
+
+  await nextTick();
+  panelHeading.value?.focus();
 }
 
 // Minor units, so the answer's own decimal places decide where the point goes.
@@ -290,7 +298,10 @@ function toggleExpanded(key) {
       <!-- Heading -->
       <header class="flex items-baseline justify-between gap-3 px-4 py-3">
         <div>
-          <h2 class="text-sm/6 font-semibold text-gray-900">{{ $t('flights.filters.title') }}</h2>
+          <!-- Where focus lands after Clear all. A place to read from, not a
+          control, so it is out of the tab order; ringed only when a keyboard
+          brought it here. -->
+          <h2 ref="panelHeading" tabindex="-1" class="text-sm/6 font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('flights.filters.title') }}</h2>
           <!-- The named values go before the count, or vue-i18n reads them as
           options and the line renders as "of fares". -->
           <p class="mt-0.5 text-xs/5 text-gray-500 tabular-nums">{{ isSchedule

@@ -7,14 +7,15 @@ description: Create a new white-label brand branch, or re-skin an existing one â
 
 This repo white-labels **by branch** (`docs/tenant-branches.md`). A re-skin
 should be a small, self-contained diff â€” assets, brand variables, `index.html`,
-and the logo references. `pekepay_staging` is the reference: 16 files, no logic
-changes. Anything larger means brand-specific behaviour is leaking into a
-branch that will later be painful to update.
+and the logo references. The pure re-skin that `docs/tenant-branches.md` names
+as its worked example is the reference: 16 files, no logic changes. Anything
+larger means brand-specific behaviour is leaking into a branch that will later
+be painful to update.
 
 Inspect the reference before starting:
 
 ```sh
-scripts/branch-audit.sh pekepay_staging
+scripts/branch-audit.sh <reference>_staging   # the branch docs/tenant-branches.md names
 ```
 
 ## Creating a new brand branch
@@ -99,7 +100,7 @@ If the brand's aspect ratio needs a different size, **add a variant to
 `BrandLogo.vue`** rather than overriding at a call site - a call-site override
 re-creates exactly the per-brand diff this component removed. Note that adopting
 `BrandLogo` on an older brand branch can *shrink* its logos, because several
-brands had grown their own sizing inline (selamsend's header logo is `lg:h-20`,
+brands had grown their own sizing inline (one brand's header logo is `lg:h-20`,
 against the component's `h-8`); check before taking `main`'s version wholesale.
 
 The alt text comes from `VITE_APP_NAME`, falling back to `RemitSo`. Set that

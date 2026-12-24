@@ -351,10 +351,10 @@ function paid() {
 /**
  * While the account to pay into is on screen, the order is asked again every
  * few seconds and the customer is moved on once the payment settles. A PayID
- * payment lands in seconds (two, on Payvel staging on 17 Dec), and a customer
- * who paid and stayed here was left looking at the account until they said
- * they had sent the money. Asking, as the waiting screen does: travel
- * publishes no broadcast.
+ * payment lands in seconds (two, on a staging installation on 17 Dec), and a
+ * customer who paid and stayed here was left looking at the account until
+ * they said they had sent the money. Asking, as the waiting screen does:
+ * travel publishes no broadcast.
  *
  * Only the payment on screen is watched. A cancelled one is not moved on
  * from: the order is read again, as after the cancel this page offers, so the

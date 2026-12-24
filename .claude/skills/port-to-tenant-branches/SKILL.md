@@ -19,8 +19,9 @@ Establish three things, asking the user if any is unclear:
 2. **The target brands.** Never assume "all". Ask which brands, and whether
    `_production` is in scope or only `_staging`.
 3. **Whether a target already has the change.** Brand forks sometimes carry an
-   independent implementation of the same feature (quiqsend's wallet,
-   payrieo/velox's monthly budget). Porting on top produces two copies.
+   independent implementation of the same feature (one brand's wallet, two
+   brands' monthly budget; `docs/tenant-branches.md` names them). Porting on
+   top produces two copies.
 
 ```sh
 scripts/branch-audit.sh                    # fleet divergence
@@ -67,7 +68,7 @@ wherever `main` would change how it looks.**
 `main` now renders every logo through `src/components/BrandLogo.vue`, so the
 old logo-path conflict in `Header.vue` and the five auth views has no source
 left on `main`'s side. When a brand branch conflicts there now, it is usually
-because the **brand grew its own sizing inline** - selamsend's header logo is
+because the **brand grew its own sizing inline** - one brand's header logo is
 `lg:h-20 h-8 w-auto` against the component's `h-8`. Taking `main` wholesale
 there silently shrinks that brand's logo (80px to 32px on large screens, and
 the auth logos roughly halve). Keep the brand's sizing, or add a variant to

@@ -2,7 +2,7 @@
 
 A handout for the back office. It describes what the customer-facing app does with an identity or document check from the moment a category is pending to the moment the document shows "approved", which fields, tokens and events it depends on, and what to hand the frontend team when a new provider is being integrated.
 
-Everything here is taken from the frontend as of 10 September 2026; payvel and tranxfa share this code. Revised the same day after the back office audited the ten invariants against the API; the corrections are marked. The companion document for payments is `payment-adapters-frontend-handout.md`.
+Everything here is taken from the frontend as of 10 September 2026; the sister white-label and tranxfa share this code. Revised the same day after the back office audited the ten invariants against the API; the corrections are marked. The companion document for payments is `payment-adapters-frontend-handout.md`.
 
 ## 1. The journey in one line
 

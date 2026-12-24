@@ -8,8 +8,8 @@ import {fixture, fixtureResponse} from "./fixtures.js";
 
 vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn()}}));
 
-// SD-1178, then SD-1182. Two faults in the same wizard, both found on payvel
-// production.
+// SD-1178, then SD-1182. Two faults in the same wizard, both found on one
+// brand's production.
 //
 // The last step asks for a relationship and the field is required. SD-1035 began
 // narrowing that read by the recipient's country because the API reference

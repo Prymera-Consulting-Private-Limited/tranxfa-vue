@@ -1,5 +1,5 @@
 <script setup>
-import {computed, onUnmounted, ref, watch} from 'vue';
+import {computed, nextTick, onUnmounted, ref, watch} from 'vue';
 import {useRoute, useRouter} from 'vue-router';
 import {useI18n} from 'vue-i18n';
 import CustomerLayout from '@/components/CustomerLayout.vue';
@@ -108,13 +108,23 @@ function getListQuery(patch = {}) {
  * do: applyQuery finds the criteria unchanged and asks the api nothing.
  *
  * @param {object} next
+ * @returns {Promise}
  */
 function updateFilters(next) {
-  router.replace({query: getListQuery({filters: next})});
+  return router.replace({query: getListQuery({filters: next})});
 }
 
-function clearFilters() {
-  updateFilters(getFilters());
+const resultsHeading = ref(null);
+
+// Clear filters goes with the empty state it sits in, and focus would go with
+// it to the page itself. It is handed to the results heading instead, once
+// the url has landed, so a screen reader reads out the count the clearing
+// brought back.
+async function clearFilters() {
+  await updateFilters(getFilters());
+
+  await nextTick();
+  resultsHeading.value?.focus();
 }
 
 /**
@@ -446,7 +456,10 @@ const showFilters = computed(() => {
         />
         <div class="mt-8 sm:flex sm:items-end sm:justify-between sm:gap-4">
           <div>
-            <h1 class="text-base font-semibold text-gray-900 tabular-nums">{{ heading }}</h1>
+            <!-- Where focus lands after Clear filters. A place to read from,
+            not a control, so it is out of the tab order; ringed only when a
+            keyboard brought it here. -->
+            <h1 ref="resultsHeading" tabindex="-1" class="text-base font-semibold text-gray-900 tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ heading }}</h1>
             <p v-if="subheading" class="mt-1 text-sm/6 text-gray-500">{{ subheading }}</p>
           </div>
           <FlightSort v-if="showFilters" :model-value="sort" @update:model-value="updateSort" :options="sortOptions" class="mt-3 sm:mt-0" />

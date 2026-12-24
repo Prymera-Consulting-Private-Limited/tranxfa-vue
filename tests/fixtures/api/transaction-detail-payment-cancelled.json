@@ -1,6 +1,6 @@
 {
   "id": "01a0dfdb-723c-73b0-a52c-1a5ba4a2da58",
-  "transaction_number": "PV-V2-7547953",
+  "transaction_number": "XX-X0-0000000",
   "state": {
     "id": "8301bc4a-a8ae-4904-934c-0dcd59993eec",
     "code": "PENDING-PAYMENT",
@@ -92,7 +92,7 @@
     "total_payment_amount": "1.39",
     "total_payment_amount_formatted": "1.39",
     "total_payment_amount_currency_prefixed": "AUD 1.39",
-    "shared_reference": "PV-V2-7547953",
+    "shared_reference": "XX-X0-0000000",
     "state": {
       "id": "4fd8d613-5680-4d46-abd1-885e20e91ae8",
       "code": "CANCELLED",
@@ -104,15 +104,15 @@
       "institution_name": "Monoova",
       "instruction_text": "To complete your payment, please transfer funds to the bank account listed below. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
       "wait_time_message": "Thank you for payment. We will process the transfer as soon as we receive the money. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
-      "payment_reference": "PV-V2-7547953",
+      "payment_reference": "XX-X0-0000000",
       "attributes": [
         {
           "key": "Account Name",
-          "value": "PAYVEL PTY LTD"
+          "value": "Test Collections Pty Ltd"
         },
         {
           "key": "BSB",
-          "value": "802-985"
+          "value": "000-000"
         },
         {
           "key": "Account Number",
@@ -130,7 +130,7 @@
   },
   "payout": {
     "id": "01a0dfdb-728a-738e-9f22-eef94b87ea7d",
-    "shared_reference": "PV-V2-7547953-001",
+    "shared_reference": "XX-X0-0000000-001",
     "collection_pin": null,
     "collection_pin_available": false,
     "state": {
@@ -158,12 +158,12 @@
   "recipient": {
     "id": "01a0d372-ec03-7145-9429-8ccd4179f1f4",
     "recipient_type": "individual",
-    "name": "Advitiya Sujeet",
+    "name": "Test Recipient",
     "second_name": null,
     "third_name": null,
-    "whole_name": "Advitiya Sujeet",
+    "whole_name": "Test Recipient",
     "account_detail": {
-      "account_number": "23660150000",
+      "account_number": "7000000",
       "institution": {
         "id": "01a0b0dc-d3de-704a-aa29-7b85a9755a95",
         "code": "IN-CANARA-BANK",
@@ -174,7 +174,7 @@
       {
         "type": "account_number",
         "key": "Account Number",
-        "value": "23660150000"
+        "value": "7000000"
       },
       {
         "type": "delivery_option",
@@ -204,7 +204,7 @@
         "max_value": null,
         "exact_value": null,
         "view_order": 0,
-        "value": "Advitiya Sujeet"
+        "value": "Test Recipient"
       },
       {
         "type": "delivery_option",
@@ -254,7 +254,7 @@
         "max_value": null,
         "exact_value": null,
         "view_order": 2,
-        "value": "23660150000"
+        "value": "7000000"
       },
       {
         "type": "text",
@@ -277,7 +277,7 @@
         "max_value": null,
         "exact_value": null,
         "view_order": 3,
-        "value": "CNRB0000232"
+        "value": "XXXX0000000"
       }
     ],
     "relationship": {
@@ -310,7 +310,7 @@
           "max_value": null,
           "exact_value": null,
           "view_order": 0,
-          "value": "Advitiya Sujeet"
+          "value": "Test Recipient"
         },
         {
           "type": "delivery_option",
@@ -360,7 +360,7 @@
           "max_value": null,
           "exact_value": null,
           "view_order": 2,
-          "value": "23660150000"
+          "value": "7000000"
         },
         {
           "type": "text",
@@ -383,7 +383,7 @@
           "max_value": null,
           "exact_value": null,
           "view_order": 3,
-          "value": "CNRB0000232"
+          "value": "XXXX0000000"
         }
       ]
     },

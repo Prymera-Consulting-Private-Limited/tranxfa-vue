@@ -60,4 +60,64 @@ describe('scrolling between pages', () => {
         expect(to.name).toBe('travelBookings');
         expect(behave(to, router.resolve('/travel/bookings'), null)).toEqual({top: 0});
     });
+
+    // The flights have no page, so nothing about the page rule reaches them:
+    // the sort keeps their place as a filter does.
+    it('leaves the flight results where they are when the sort changes', () => {
+        const from = router.resolve('/travel/flights?from=SYD&to=MEL&depart=2027-02-24&airlines=QF');
+        const to = router.resolve('/travel/flights?from=SYD&to=MEL&depart=2027-02-24&airlines=QF&sort=fastest');
+
+        expect(behave(to, from, null)).toBe(false);
+    });
+});
+
+// The hotel results keep their filters, sort and page on the url as the flight
+// results do, and every one of those was a navigation that sent the customer
+// back to the top: a ticked star rating lost their place in the results. A page
+// turn is the exception, since Next sits at the foot of the list.
+describe('scrolling the hotel results', () => {
+    const behave = (to, from, saved) => router.options.scrollBehavior(to, from, saved);
+
+    const SEARCH = '/travel/hotels?region=01a0a6a5-ee4c-70bd-b0cc-376c185ad81d&checkin=2027-02-24&checkout=2027-02-27&guests=2';
+    const at = (params = '') => router.resolve(`${SEARCH}${params}`);
+
+    it('leaves them where they are when a filter or the sort changes', () => {
+        expect(at().name).toBe('hotels');
+        expect(behave(at('&stars=5'), at(), null)).toBe(false);
+        expect(behave(at('&stars=5&amenities=garden'), at('&stars=5'), null)).toBe(false);
+        expect(behave(at('&stars=5&sort=price_asc'), at('&stars=5'), null)).toBe(false);
+    });
+
+    // A filter, the sort and Clear all each go back to the first page, so on a
+    // later page the url loses its page as well. That is not a page turn.
+    it('leaves them where they are on a later page too, though the change goes back to the first', () => {
+        expect(behave(at('&stars=5'), at('&page=3'), null)).toBe(false);
+        expect(behave(at('&sort=price_asc'), at('&page=2'), null)).toBe(false);
+        expect(behave(at(), at('&stars=5&page=2'), null)).toBe(false);
+    });
+
+    it('starts a new page at the top', () => {
+        expect(behave(at('&page=2'), at(), null)).toEqual({top: 0});
+        expect(behave(at('&stars=5&page=3'), at('&stars=5&page=2'), null)).toEqual({top: 0});
+        // Back to the first page, whose url carries no page at all.
+        expect(behave(at('&stars=5'), at('&stars=5&page=2'), null)).toEqual({top: 0});
+        // Next on a url just opened: the one star reads off it as text, and the
+        // view writes its stars as a list.
+        const next = router.resolve({path: '/travel/hotels', query: {...at('&stars=5').query, stars: ['5'], page: '2'}});
+        expect(behave(next, at('&stars=5'), null)).toEqual({top: 0});
+    });
+
+    it('starts them at the top when they are arrived at from another page', () => {
+        expect(behave(at('&page=2'), router.resolve('/dashboard'), null)).toEqual({top: 0});
+        expect(behave(at(), router.resolve('/travel/hotel/abc/conrad-los-angeles'), null)).toEqual({top: 0});
+    });
+
+    it('still restores the position on back and forward, a page turn included', () => {
+        expect(behave(at('&stars=5'), at(), {left: 0, top: 420})).toEqual({left: 0, top: 420});
+        expect(behave(at('&page=2'), at(), {left: 0, top: 420})).toEqual({left: 0, top: 420});
+    });
+
+    it('still goes to the anchor the link asked for', () => {
+        expect(behave(at('&stars=5#results'), at(), null)).toMatchObject({el: '#results'});
+    });
 });

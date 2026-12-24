@@ -3,7 +3,7 @@ import {useI18n} from "vue-i18n";
 
 const {t} = useI18n();
 
-import {computed, ref} from 'vue';
+import {computed, nextTick, ref} from 'vue';
 import {formatMoney, getFilters, hasFilters} from "@/composables/travel/hotels/hotel_utils.js";
 import {AdjustmentsHorizontalIcon} from "@heroicons/vue/24/outline";
 import {StarIcon} from "@heroicons/vue/24/solid";
@@ -96,8 +96,16 @@ function setMaxPrice(value) {
   update({maxPrice: price >= props.facets.price.max ? null : price});
 }
 
-function clear() {
+const panelHeading = ref(null);
+
+// Clear all goes as soon as nothing is chosen, and focus would go with it to
+// the page itself, so a keyboard or screen reader user would start again from
+// the top. It is handed to the panel's heading instead, which stays.
+async function clear() {
   emit('update:filters', getFilters());
+
+  await nextTick();
+  panelHeading.value?.focus();
 }
 
 function formatPrice(amount) {
@@ -106,7 +114,11 @@ function formatPrice(amount) {
 </script>
 
 <template>
-  <aside>
+  <!-- Sticky as a whole, so the column stays in view as the results scroll,
+  and scrolls itself when it is taller than the window, as the flight filters
+  do. Held on the inner panel instead, it had no room to move: the column is
+  only as tall as the panel. -->
+  <aside class="lg:sticky lg:top-6">
     <!-- Trigger, only while the sidebar has no column of its own -->
     <button
         type="button"
@@ -117,11 +129,14 @@ function formatPrice(amount) {
         <AdjustmentsHorizontalIcon class="size-5 text-gray-400" aria-hidden="true" />{{ $t('travel.filters') }}</span>
       <span class="text-xs/5 text-gray-500">{{ $t('travel.matchOfTotal', {matchCount: matchCount, totalCount: totalCount}) }}</span>
     </button>
-    <div :class="[isOpen ? 'mt-3 block' : 'hidden', 'divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white shadow-xs lg:sticky lg:top-6 lg:mt-0 lg:block']">
+    <div :class="[isOpen ? 'mt-3 block' : 'hidden', 'divide-y divide-gray-200 rounded-2xl border border-gray-200 bg-white shadow-xs lg:mt-0 lg:block lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto']">
       <!-- Heading -->
       <header class="flex items-baseline justify-between gap-3 px-4 py-3">
         <div>
-          <h3 class="text-sm/6 font-semibold text-gray-900">{{ $t('travel.filters') }}</h3>
+          <!-- Where focus lands after Clear all. A place to read from, not a
+          control, so it is out of the tab order; ringed only when a keyboard
+          brought it here. -->
+          <h3 ref="panelHeading" tabindex="-1" class="text-sm/6 font-semibold text-gray-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ $t('travel.filters') }}</h3>
           <!-- The named values go before the count, or vue-i18n reads them as options
           and the line renders as "of hotels". -->
           <p class="mt-0.5 text-xs/5 text-gray-500">{{ $t('travel.matchOfTotalHotels', {matchCount: matchCount, totalCount: totalCount}, totalCount) }}</p>

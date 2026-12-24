@@ -36,9 +36,9 @@ const {default: IndexView} = await import("@/views/Transfer/IndexView.vue");
 const i18n = createI18n({legacy: false, locale: 'en', messages: {en}});
 
 /**
- * A saved quote captured from Payvel staging on 17 Oct 2026, console 2026.10.6:
- * AUD 25 to a Fijian mobile wallet, Bank Transfer carrying a 4.75 fee, a 20.00
- * minimum and a 5.00 multiple, PayID nothing. The recipient's details are
+ * A saved quote captured from a staging installation on 17 Oct 2026, console
+ * 2026.10.6: AUD 25 to a Fijian mobile wallet, Bank Transfer carrying a 4.75
+ * fee, a 20.00 minimum and a 5.00 multiple, PayID nothing. The recipient's details are
  * replaced. A different amount sent is laid over it for the limit cases; the
  * methods' own totals stay as captured, since those cases never read them.
  */

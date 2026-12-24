@@ -13,9 +13,9 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // now names it (SD-1261): held_by on every account_held or same_amount refusal,
 // and open_payment on every row of the bookings list.
 //
-// The hotel refusal and the bookings list are captured from Payvel staging; the
-// transfer and wallet refusals are written from the backend's code on develop -
-// see tests/fixtures/README.md.
+// The hotel refusal and the bookings list are captured from a staging
+// installation; the transfer and wallet refusals are written from the
+// backend's code on develop - see tests/fixtures/README.md.
 setActivePinia(createPinia());
 
 const axios = (await import('axios')).default;
@@ -28,8 +28,9 @@ const {default: BookingPayments} = await import('@/views/Travel/Bookings/Partial
 const {default: PaymentView} = await import('@/views/Travel/Bookings/PaymentView.vue');
 const {default: ItemView} = await import('@/views/Travel/Bookings/ItemView.vue');
 
-// The booking whose payment held the account on Payvel staging, captured
-// 2026-09-19: it is the holder in the refusal and the order the cancel is on.
+// The booking whose payment held the account on a staging installation,
+// captured 2026-09-19: it is the holder in the refusal and the order the cancel
+// is on.
 const ORDER = '01a0a76b-3e9f-72db-98b0-89f04386670b';
 const METHODS = [
     {id: 'pm-payid', code: 'PAYID', title: 'PayID', description: null, providers: [{id: 'pp-1', code: 'MONOOVA', title: 'Monoova'}]},
@@ -140,7 +141,7 @@ describe('the button that opens it', () => {
 
         expect(wrapper.find('a').text()).toBe('View your transfer');
         expect(wrapper.find('a').attributes('href')).toBe('/transaction/01a0dfdb-723c-73b0-a52c-1a5ba4a2da58');
-        expect(wrapper.text()).toContain('PV-V2-7547953');
+        expect(wrapper.text()).toContain('XX-X0-0000000');
     });
 
     it('opens the wallet, where pending top-ups are listed and can be cancelled', async () => {

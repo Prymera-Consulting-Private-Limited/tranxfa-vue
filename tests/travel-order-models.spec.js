@@ -239,7 +239,7 @@ describe('OrderPayment', () => {
             const payment = OrderPayment.getInstance(fixture('travel-order-payment-pending-account'))
 
             expect(payment.clientPaymentAccount.instruction).toContain('transfer funds to the bank account listed below')
-            expect(payment.clientPaymentAccount.paymentReference).toBe('SP8518335')
+            expect(payment.clientPaymentAccount.paymentReference).toBe('XX0000000')
             expect(payment.clientPaymentAccount.attributes.map(a => a.key)).toEqual(['Account Name', 'BSB', 'Account Number'])
             expect(payment.expiresAt).toBe('2026-09-23T22:26:06+00:00')
             expect(payment.hasAccountDetails).toBe(true)

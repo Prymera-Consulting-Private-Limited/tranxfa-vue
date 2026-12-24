@@ -74,7 +74,7 @@ describe('typing an amount', () => {
     });
 });
 
-// This is the bug a Xenvia client hit on production (Calculator-Issue, 22 Sep
+// This is the bug a client hit on one brand's production (Calculator-Issue, 22 Sep
 // 2026): the field was bound to the parent's amount through v-model with a
 // no-op setter, so any re-render wrote the parent's stale amount back over
 // what was being typed. On screen that showed as the send and receive amounts

@@ -14,9 +14,9 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // to send every such payment to the waiting screen, which never showed the
 // account, so the customer was never told where to pay.
 //
-// The pending payment and its order view are captured from Payvel staging; the
-// setting-up, failed and refusal fixtures are written from the backend's
-// handout and the SD-1248 addendum - see tests/fixtures/README.md.
+// The pending payment and its order view are captured from a staging
+// installation; the setting-up, failed and refusal fixtures are written from
+// the backend's handout and the SD-1248 addendum - see tests/fixtures/README.md.
 setActivePinia(createPinia());
 
 const axios = (await import('axios')).default;
@@ -121,7 +121,7 @@ describe('paying by PayID or bank transfer', () => {
         expect(text).toContain('please transfer funds to the bank account listed below');
         // In the order the api gave them, and nothing about the rail assumed.
         expect(labels(wrapper)).toEqual(['Account Name', 'BSB', 'Account Number', 'Payment reference']);
-        expect(wrapper.find('#payment-reference').element.value).toBe('SP8518335');
+        expect(wrapper.find('#payment-reference').element.value).toBe('XX0000000');
         // The amount of the payment, as Pay Order answered it.
         expect(text).toContain('AUD 151.81');
         // The payment's expires_at is the platform's clean-up time, not a
@@ -159,9 +159,9 @@ describe('paying by PayID or bank transfer', () => {
     });
 });
 
-// SD-2397, 17 Dec on Payvel staging: a PayID payment settled two seconds after
-// the money was sent, and the payment screen went on showing the account until
-// the customer said they had paid.
+// SD-2397, 17 Dec on a staging installation: a PayID payment settled two
+// seconds after the money was sent, and the payment screen went on showing the
+// account until the customer said they had paid.
 describe('the payment screen, while it shows where to pay', () => {
     const OPEN = '01a0b6a0-7dd0-71cd-bab0-d81a26ef6b1e';
 

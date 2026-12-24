@@ -10,8 +10,8 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // tries read as two failures and then the payment that counted. It shows one:
 // the payment that paid for the booking, or failing that the latest attempt.
 //
-// The order views are the ones captured from Payvel staging on 19 September
-// 2026 - see tests/fixtures/README.md.
+// The order views are the ones captured from a staging installation on 19
+// September 2026 - see tests/fixtures/README.md.
 
 afterEach(() => {
     vi.clearAllMocks();

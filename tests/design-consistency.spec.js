@@ -113,8 +113,8 @@ describe('accessibility', () => {
     });
 
     // No brand-name check here: this repo IS RemitSo, so alt="RemitSo" is
-    // correct. On a brand fork it is not, which is why payvel's copy of this
-    // spec carries that assertion and this one does not.
+    // correct. On a brand fork it is not, which is why the sister white-label's
+    // copy of this spec carries that assertion and this one does not.
     it('gives every logo an alt', () => {
         const missing = [];
         for (const f of vueFiles()) {
