@@ -6,7 +6,7 @@ import {escapeBelongsToAnOpenDropdown, installDropdownEscapeGuard} from '@/dropd
 // closes on Escape. vue-select does not stop the key when its own dropdown is
 // open, so one press closed the dropdown AND dismissed the wizard, discarding
 // everything the customer had typed. Found by pressing Escape to clear a bank
-// search on payvel production - the whole form went.
+// search on one brand's production - the whole form went.
 
 const openDropdown = () => {
     const menu = document.createElement('ul');

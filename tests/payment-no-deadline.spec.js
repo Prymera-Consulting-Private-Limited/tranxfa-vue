@@ -1,7 +1,7 @@
 import {describe, expect, it} from 'vitest';
 import {readdirSync, readFileSync} from 'node:fs';
 
-// SD-1821: Xenvia's card checkout told customers they could pay for "un día
+// SD-1821: one brand's card checkout told customers they could pay for "un día
 // más", worked out from the payment's expires_at. That field is when the
 // platform's sweep cancels an attempt nobody paid, not time the customer is
 // given, and the window behind it is configuration that changes per provider
@@ -50,7 +50,7 @@ const MAY_GIVE_TIME_TO_PAY = {
   'en.json flights.pay.releasedIfLate': 'SD-2408: a flight is paid inside pay_by, or its seats are released',
 };
 
-// The shapes the removed copy took, in English and in Xenvia's Spanish. It
+// The shapes the removed copy took, in English and in one brand's Spanish. It
 // cannot catch a deadline put in other words ("you have a day"), nor a figure
 // in text the console sends (payment_terms, a bank account's instruction),
 // which is the console's.

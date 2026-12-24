@@ -33,7 +33,7 @@ behaviour is written down, and it is what the fix gets tested against.
 Required. This repo is white-labelled by branch, so a bug is rarely "in the
 app" - it is in a brand branch at a point in time.
 
-  - brand (payvel, quiqsend, velox, pekepay, Tranxfa/staging, ...)
+  - brand (its branch as docs/deployments.csv names it, or Tranxfa/staging)
   - staging or production
   - the URL you were on
   - roughly when it was first seen

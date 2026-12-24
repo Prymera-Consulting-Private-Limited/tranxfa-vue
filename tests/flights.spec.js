@@ -12,8 +12,8 @@ vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(),
 // No installation is licensed for flights yet, so nothing here could be
 // captured: every payload below is written by hand to the shapes in the
 // console's flights handout of 17 Dec 2026 (client api v1). Replace them with
-// captures, as tests/fixtures/README.md describes, once Payvel staging sells
-// flights. Until then these prove the screens against the handout, not
+// captures, as tests/fixtures/README.md describes, once a staging installation
+// sells flights. Until then these prove the screens against the handout, not
 // against the api.
 setActivePinia(createPinia());
 
@@ -94,7 +94,7 @@ const quote = (overrides = {}) => ({
     ...overrides,
 });
 
-// Held and unpaid, as Payvel staging reads one: the api's label and
+// Held and unpaid, as a staging installation reads one: the api's label and
 // description are its words for every kind of order (19 Dec). pay_by is
 // SD-2408's, fifteen minutes after the airline held the seats; the
 // confirmation's last_ticketing_at is the airline's own deadline, days away.
@@ -698,8 +698,8 @@ describe('a flight booking on its page', () => {
         expect(wrapper.text()).not.toMatch(/refund/i);
     });
 
-    // Seats given back were never paid for and will not be (walked on Payvel
-    // staging, 21 Dec: a released booking's price read "What you're paying for").
+    // Seats given back were never paid for and will not be (walked on a staging
+    // installation, 21 Dec: a released booking's price read "What you're paying for").
     it('heads the price of released seats as a price, not as something being paid for', async () => {
         expect(heading(await bookingPage(released()), 'Price')).toBe(true);
         expect(heading(await bookingPage(order({pay_by: soon(-1, 'minute')})), 'Price')).toBe(true);
@@ -943,7 +943,7 @@ describe('a flight booking on its page', () => {
 
         // Bookings cancelled unpaid before SD-2408 still carry the customer's
         // request, so the block still says what became of them. The api then
-        // answered the whole price as refund_owed (Payvel staging, 17 Dec).
+        // answered the whole price as refund_owed (a staging installation, 17 Dec).
         describe('when nothing was paid', () => {
             const cancellation = wrapper => wrapper.findAll('section').find(section => section.find('h2').exists() && section.find('h2').text() === 'Cancellation');
 

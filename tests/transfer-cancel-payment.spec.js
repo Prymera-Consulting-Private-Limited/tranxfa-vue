@@ -34,9 +34,9 @@ afterEach(() => {
 const button = (wrapper, label) => wrapper.findAll('button').find(candidate => candidate.text() === label);
 
 /**
- * The transfer captured on Payvel staging with its Monoova payment waiting and
- * its account details present, with its states replaced where a test needs
- * another row of the handout's table.
+ * The transfer captured on a staging installation with its Monoova payment
+ * waiting and its account details present, with its states replaced where a
+ * test needs another row of the handout's table.
  */
 function transferPayload({payment = 'PENDING', confirmed = false, state = 'PENDING-PAYMENT', provider = 'MONOOVA'} = {}) {
     const data = fixture('transaction-detail-payment-pending-account');

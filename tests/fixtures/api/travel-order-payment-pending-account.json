@@ -1,7 +1,7 @@
 {
   "id": "01a0b6a0-7dd0-71cd-bab0-d81a26ef6b1e",
   "reference": "VO-01M2KPPFMZH9Z51HHBRKAE41DE-P003",
-  "shared_reference": "SP8518335",
+  "shared_reference": "XX0000000",
   "order_reference": "VO-01M2KPPFMZH9Z51HHBRKAE41DE",
   "state": "PENDING",
   "state_label": "Pending",
@@ -25,15 +25,15 @@
     "institution_name": "Monoova",
     "instruction_text": "To complete your payment, please transfer funds to the bank account listed below. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
     "wait_time_message": "Thank you for payment. We will process the transfer as soon as we receive the money. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
-    "payment_reference": "SP8518335",
+    "payment_reference": "XX0000000",
     "attributes": [
       {
         "key": "Account Name",
-        "value": "PAYVEL PTY LTD"
+        "value": "Test Collections Pty Ltd"
       },
       {
         "key": "BSB",
-        "value": "802-985"
+        "value": "000-000"
       },
       {
         "key": "Account Number",

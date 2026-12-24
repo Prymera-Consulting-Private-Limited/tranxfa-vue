@@ -112,7 +112,7 @@ describe('which gateways offer Cancel payment', () => {
     });
 });
 
-// Captured on Payvel staging on 27 Sep; see tests/fixtures/README.md.
+// Captured on a staging installation on 27 Sep; see tests/fixtures/README.md.
 describe('the captured transfers', () => {
     it('a waiting Monoova payment offers Cancel and its account details', () => {
         const transaction = Transaction.getInstance(fixture('transaction-detail-payment-pending-account'));

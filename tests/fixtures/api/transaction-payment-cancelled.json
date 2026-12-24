@@ -15,7 +15,7 @@
   "total_payment_amount": "1.39",
   "total_payment_amount_formatted": "1.39",
   "total_payment_amount_currency_prefixed": "AUD 1.39",
-  "shared_reference": "PV-V2-7547953-001",
+  "shared_reference": "XX-X0-0000000-001",
   "state": {
     "id": "4fd8d613-5680-4d46-abd1-885e20e91ae8",
     "code": "CANCELLED",
@@ -31,11 +31,11 @@
     "attributes": [
       {
         "key": "Account Name",
-        "value": "PAYVEL PTY LTD"
+        "value": "Test Collections Pty Ltd"
       },
       {
         "key": "BSB",
-        "value": "802-985"
+        "value": "000-000"
       },
       {
         "key": "Account Number",

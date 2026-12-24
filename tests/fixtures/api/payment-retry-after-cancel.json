@@ -15,7 +15,7 @@
   "total_payment_amount": "1.39",
   "total_payment_amount_formatted": "1.39",
   "total_payment_amount_currency_prefixed": "AUD 1.39",
-  "shared_reference": "PV-V2-7547953-001",
+  "shared_reference": "XX-X0-0000000-001",
   "state": {
     "id": "e86542d4-f5fa-4600-b24c-8a702d762a09",
     "code": "CREATED",
@@ -27,15 +27,15 @@
     "institution_name": "Monoova",
     "instruction_text": "To complete your payment, please transfer funds to the bank account listed below. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
     "wait_time_message": "Thank you for payment. We will process the transfer as soon as we receive the money. Please note that, it may take up to 24 hours, depending on your bank’s processing time.",
-    "payment_reference": "PV-V2-7547953",
+    "payment_reference": "XX-X0-0000000",
     "attributes": [
       {
         "key": "Account Name",
-        "value": "PAYVEL PTY LTD"
+        "value": "Test Collections Pty Ltd"
       },
       {
         "key": "BSB",
-        "value": "802-985"
+        "value": "000-000"
       },
       {
         "key": "Account Number",

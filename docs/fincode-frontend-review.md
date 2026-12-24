@@ -12,10 +12,10 @@ state presentation; the Fincode footprint on both repos and the client API
 contract in `console.remitso`), with the highest-impact claims verified by
 direct reads. Every claim carries a `file:line` you can walk.
 
-**Tenant note:** `main...selamsend_staging` differs only in branding (logos,
-CSS, Tawk.to — 14 files, no payment or transfer file touched). Fincode work on
-`main` reaches SelamSend unchanged; there is no tenant-specific payment
-behaviour to reconcile.
+**Tenant note:** `main` and one brand's staging branch differ only in
+branding (logos, CSS, Tawk.to — 14 files, no payment or transfer file
+touched). Fincode work on `main` reaches that brand unchanged;
+there is no tenant-specific payment behaviour to reconcile.
 
 **The single most important fact:** the app has no Fincode-specific code.
 `src/components/Payment/Fincode.vue` is a byte-for-byte copy of `PayCross.vue`

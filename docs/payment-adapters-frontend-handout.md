@@ -2,7 +2,7 @@
 
 A handout for the back office. It describes what the customer-facing app does with a payment from the moment a quote is confirmed to the moment the transfer page shows "paid", which fields and events it depends on, and what to hand the frontend team when a new provider is being integrated.
 
-Everything here is taken from the frontend as of 10 September 2026; payvel and tranxfa share the same code for this area. Revised the same day after the back office audited the ten invariants against the API; the corrections are marked.
+Everything here is taken from the frontend as of 10 September 2026; the sister white-label and tranxfa share the same code for this area. Revised the same day after the back office audited the ten invariants against the API; the corrections are marked.
 
 ## 1. The journey in one line
 
@@ -67,7 +67,7 @@ Channel `client-payment.{paymentId}`, event `PaymentTransactionStateUpdated`.
 
 The API sends five keys on every event: `id`, `state` (an object with `code`), `shared_reference`, `vendor_unique_id` and `payment_url`, each resolved from the database at the moment of broadcast. The frontend reads `state`, `shared_reference` and `payment_url` and applies **only the keys present**; it ignores `vendor_unique_id`. Because every value is resolved at broadcast time, a `null` you receive is a real null. If a value the page holds is ever cleared by an event, that is the bug to report.
 
-The channel is public on this app (`src/realtime.js`); the local Reverb build authorises with the customer session token header set in `main.js`. payvel's copy of this handout describes the private-channel variant, which this app does not have.
+The channel is public on this app (`src/realtime.js`); the local Reverb build authorises with the customer session token header set in `main.js`. The sister white-label's copy of this handout describes the private-channel variant, which this app does not have.
 
 Document events (`CustomerDocumentUploaded`, `Processing`, `Approved`, `Rejected`) go on `client-customer.{customerId}` and are unrelated to payments.
 
@@ -174,7 +174,7 @@ Fill this in before the frontend work starts. Every row is something the fronten
 | Family | bank transfer / hosted redirect / embedded SDK / internal |
 | For hosted: does `payment_url` arrive with `PENDING` or later? Same tab or new tab? | "with PENDING, same tab" |
 | For hosted: the domain you will whitelist with the provider (the API's transport host), and confirmation the chain ends on `{frontend origin}/payment/cb/{transactionId}` | `https://transport.example/payment/cb/{paymentInterfaceCode}` |
-| Is this code meant for this app at all? If so, which family, so a component exists before the adapter ships | "yes, payvel; hosted redirect" |
+| Is this code meant for this app at all? If so, which family, so a component exists before the adapter ships | "yes, the sister white-label; hosted redirect" |
 | For bank transfer: which `client_payment_account.attributes` keys, and the `payment_reference` rule | "BSB, Account number, Account name; reference must be quoted or the deposit is unmatched" |
 | Does the payment expire? Where does `expires_at` come from, and what happens at expiry? | "45 min from creation; state becomes TIMED-OUT" |
 | Extra customer input (`payment_data_requirements`) with types and validation messages | "email (email), security question (text), required" |
@@ -195,7 +195,7 @@ Write the copy items in words a customer would use: "code" not OTP, "transfer" n
 - A broadcast without `payment_url` erased the URL the Pay button needed. Fixed by applying only present keys; keep sending only what changed.
 - `FAILED` was not treated as terminal, so a failed payment polled every 10 s for as long as the customer looked at it.
 - A retry counter incremented before the request went out, so a network failure used up an attempt.
-- Manual and Paga instructions never said the reference must go in the bank's reference field, and never showed a deadline. A deadline from `expires_at` was added in September 2026 and removed in October (SD-1821): it read as time the customer was given, and Xenvia's card page told customers they had a day. The screens now ask for payment now.
+- Manual and Paga instructions never said the reference must go in the bank's reference field, and never showed a deadline. A deadline from `expires_at` was added in September 2026 and removed in October (SD-1821): it read as time the customer was given, and one brand's card page told customers they had a day. The screens now ask for payment now.
 - The Volume SDK was re-injected on every reactive change and stacked bank pickers on top of each other. It now initialises once.
 - The retry endpoint returned a payment without its account details, reference, extra fields, terms or account. Fixed on the API on 10 September 2026 after this handout was audited.
 - A provider code with no component rendered a blank payment page. The page now says the method is not available in the app.

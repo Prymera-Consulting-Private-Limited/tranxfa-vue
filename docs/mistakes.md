@@ -39,7 +39,8 @@ repositories and the migration was called complete on that basis. Two of its
 rules used `\s*` to mean "beside", and `\s*` crosses a newline, so
 `return 'Sold out'` matched on the `n` of `return`. Every returned sentence in
 every script block was invisible — which is how a computed label is written.
-Corrected, the same sweep found 25 literals on tranxfa and 32 on payvel.
+Corrected, the same sweep found 25 literals on tranxfa and 32 on the sister
+white-label.
 
 **Root cause:** a rule that rejects too much reports success. Nothing
 distinguishes "found nothing because there is nothing" from "found nothing
@@ -124,19 +125,20 @@ the screen being worked on.
 several are renamed at once, check **every** target before writing **any** of
 them, so a collision stops the batch instead of landing half of it.
 
-**Status:** adopted — the payvel side of SD-1117 checks all targets first, and
-the render check caught the tranxfa instance before it shipped.
+**Status:** adopted — the sister white-label's side of SD-1117 checks all
+targets first, and the render check caught the tranxfa instance before it
+shipped.
 
 ---
 
 ## PM-005 — A pattern edit changed meaning and still parsed
 
-**What happened:** porting SD-1074 to payvel, two ad-hoc pattern scripts edited
-source instead of reading it. One tagged **every** route `PRODUCT.HOTELS`,
-including the wallet routes, because it guessed the block from its first 200
-characters. Another, a blanket `'] : []),' → ']),'`, closed the wrong array
-spreads and left `/wallet/statement` outside its own array. Both were found by
-reading the output afterwards.
+**What happened:** porting SD-1074 to the sister white-label, two ad-hoc
+pattern scripts edited source instead of reading it. One tagged **every**
+route `PRODUCT.HOTELS`, including the wallet routes, because it guessed the
+block from its first 200 characters. Another, a blanket `'] : []),' → ']),'`,
+closed the wrong array spreads and left `/wallet/statement` outside its own
+array. Both were found by reading the output afterwards.
 
 **Root cause:** a pattern edit is fast and reviews as one line. A **wrong**
 pattern edit reviews as one line too, and neither a build nor a test suite
@@ -158,10 +160,11 @@ encouraged the habit is gone.
 ## PM-006 — A finding was reported from a grep run against the wrong repository
 
 **What happened:** the recipient-avatar defect was reported as affecting both
-repositories, with `bg-yellow-500` and `bg-green-500` "missing from payvel's
-built CSS". payvel never used those classes: it had a literal lookup map using
-`bg-warning-500` and `bg-success-500`, which Tailwind could see. The grep had
-run tranxfa's class names against payvel's stylesheet.
+repositories, with `bg-yellow-500` and `bg-green-500` "missing from the sister
+white-label's built CSS". That build never used those classes: it had a literal
+lookup map using `bg-warning-500` and `bg-success-500`, which Tailwind could
+see. The grep had run tranxfa's class names against the sister white-label's
+stylesheet.
 
 **Root cause:** a search for the names one repository uses, executed against the
 other, returns zero and zero reads as confirmation.
@@ -174,7 +177,8 @@ terms from *that* repository's source, not from the first one's. A cross-repo
 claim needs the same evidence twice, gathered twice.
 
 **Status:** adopted — the correction is recorded in SD-1120's closing note and
-in payvel's own pull request, rather than only being quietly fixed.
+in the sister white-label's own pull request, rather than only being quietly
+fixed.
 
 ---
 
@@ -182,8 +186,8 @@ in payvel's own pull request, rather than only being quietly fixed.
 
 **What happened:** three stacked pull requests were reported merged. Two of them
 had been merged into their stack bases rather than into `main`, so the whole
-stack sat on the bottom branch and payvel's `main` had none of it — while GitHub
-showed two of the three as merged.
+stack sat on the bottom branch and the sister white-label's `main` had none of
+it — while GitHub showed two of the three as merged.
 
 **Root cause:** merging a stack top-down lands each PR in the branch below it.
 "Merged" is true of the pull request and says nothing about `main`.
@@ -202,18 +206,18 @@ a second instance the same day.
 
 ## PM-008 — A brand's own branch was used as a pull request's head
 
-**What happened:** promoting `salvtech_staging` to `salvtech_production` was
-done by opening the pull request with `head: salvtech_staging`,
-`base: salvtech_production` directly. GitHub shows a "Delete branch" button
-after every merge, on every pull request, regardless of the repository's
-`delete_branch_on_merge` setting - it does not know `salvtech_staging` is a
-long-lived deploy branch and not a spent feature branch. It was clicked
-without a second thought, four seconds after the merge, and Xenvia's staging
-Amplify app was left with no branch to build from. No commit was lost - only
-the branch pointer - and it was recovered by pushing the recorded merge
-commit's `head` sha back onto `refs/heads/salvtech_staging`. It could as
-easily have been `salvtech_production`, with no recorded sha to recover it
-from.
+**What happened:** promoting one brand's `<brand>_staging` to its
+`<brand>_production` was done by opening the pull request with
+`head: <brand>_staging`, `base: <brand>_production` directly. GitHub shows a
+"Delete branch" button after every merge, on every pull request, regardless
+of the repository's `delete_branch_on_merge` setting - it does not know the
+staging branch is a long-lived deploy branch and not a spent feature branch.
+It was clicked without a second thought, four seconds after the merge, and
+that brand's staging Amplify app was left with no branch to build from. No
+commit was lost - only the branch pointer - and it was recovered by pushing
+the recorded merge commit's `head` sha back onto
+`refs/heads/<brand>_staging`. It could as easily have been the production
+branch, with no recorded sha to recover it from.
 
 **Root cause:** a pull request's head branch reads as disposable to GitHub's
 own UI, no matter what it is named or how long it has stood. Nothing about
@@ -243,13 +247,13 @@ a repeat staging-to-production promotion.
 
 ## PM-008 — A build was verified on a working tree the commit did not match
 
-**What happened:** merging `main` into `quiqsend-staging` (PR #184, SD-1218)
-brought in main's stock `login.jpg` and `signup.jpg`. The follow-up commit
+**What happened:** merging `main` into one brand's staging branch (PR #184,
+SD-1218) brought in main's stock `login.jpg` and `signup.jpg`. The follow-up commit
 `bef26ca` was meant to point `SignInView.vue` and `SignUpView.vue` at the
 brand's `login.png` and `signup.png` and delete the JPEGs. Only the deletions
 were committed. The commit message and the PR body both described the view
 change, and the PR reported `npm run build` exit 0. Amplify then failed both
-`quiqsend-staging` and `quiqsend_production` on
+that brand's staging and production branches on
 `Rollup failed to resolve import "/images/backgrounds/signup.jpg"` (SD-1239).
 
 **Root cause:** the build and the suite ran in the working tree, which had the
@@ -257,7 +261,7 @@ edited views. The commit did not. A green check proves the files on disk, not
 the commit that gets pushed, and a commit message describes what was intended
 rather than what was staged.
 
-**Cost or risk:** two Quiqsend deploys failed, and no fix could reach that
+**Cost or risk:** two of that brand's deploys failed, and no fix could reach that
 brand until this was repaired. Had the missing file been one Vite does not
 resolve at build time, it would have shipped as a broken image with a green
 build.

@@ -8,12 +8,12 @@ import {installFakeEcho} from "./helpers.js";
 vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn(), delete: vi.fn(), defaults: {}, interceptors: {request: {use: vi.fn()}, response: {use: vi.fn()}}}}));
 
 // SD-1269. A PayID or bank transfer payment holds the customer's deposit
-// account until it is paid or cancelled, for up to 30 hours on Payvel, and every
-// other payment into that account is refused meanwhile. The app told them to
+// account until it is paid or cancelled, for up to 30 hours on one
+// installation, and every other payment into that account is refused meanwhile. The app told them to
 // "pay or cancel it" and offered no way to cancel a hotel payment. The console
 // now has one (SD-1261): POST /travel/order/{order}/payment/{payment}/cancel.
 //
-// The cancel fixtures are captured from Payvel staging - see
+// The cancel fixtures are captured from a staging installation - see
 // tests/fixtures/README.md.
 setActivePinia(createPinia());
 

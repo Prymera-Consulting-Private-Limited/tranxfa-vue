@@ -198,7 +198,7 @@ Every one of those is wrong, and the two kinds fail differently.
 **A name with a space does not compile.** vue-i18n throws
 `Unterminated closing brace` while building the message, and the component
 rendering it dies - the customer gets the error boundary, not a wrong word.
-Five of these reached the Xenvia deploy; one crashed the recipient page and
+Five of these reached one brand's deploy; one crashed the recipient page and
 another sat on the card payment screen.
 
 **A renamed placeholder compiles and never resolves.** `{country}` where the
@@ -218,7 +218,7 @@ with fewer than three of its own words when an interpolation sat beside it, and
 the guard skipped the same shape, so the button a customer presses to move their
 money read English through the whole migration - along with
 `Welcome {{ name }}`, `Upload {{ document }}` and `Payout in {{ country }}`.
-42 nodes on tranxfa, 56 on payvel.
+42 nodes on tranxfa, 56 on the sister white-label.
 
 Word count was the wrong question. A message with a named placeholder can always
 be reordered - `"Pay {amount}"` can become `"{amount} a pagar"`. What cannot be
@@ -250,7 +250,7 @@ $t('calculator.recipientGets', {Recipient: recipient?.wholeName || 'Recipient'})
 ```
 
 Both sweeps used to blank out a whole `$t(...)` call before scanning, so a
-default *inside* one was invisible. On the Xenvia deploy this rendered
+default *inside* one was invisible. On one brand's deploy this rendered
 **"Recipient Gets"** in the middle of an otherwise Spanish calculator. They now
 blank only the key argument and read the rest.
 
@@ -314,7 +314,7 @@ The catalogue guard covers all four. Each sweep knows what is not copy: a
 Tailwind class list, an icon class, a date format, a media query, an enum, a
 slug, an event name, a compound written as one word, a developer log line, a
 value being compared against, a string being concatenated, a default for an
-environment variable such as `import.meta.env.VITE_APP_NAME || 'Payvel'`, which
+environment variable such as `import.meta.env.VITE_APP_NAME || 'Brand'`, which
 is configuration and not copy, and a default inside `defineProps`, which cannot
 call `t()` because Vue hoists it above `setup()`.
 Every one of those rules was paid for by a mistake this migration made.

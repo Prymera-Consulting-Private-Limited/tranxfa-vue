@@ -164,10 +164,10 @@ const refundOwed = computed(() => answer.value?.refundOwed ?? request.value?.ref
 
 /**
  * Nothing was paid, so nothing comes back. The api answered refund_now and
- * refund_owed with the whole price on an unpaid booking (Payvel staging,
- * 17 Dec: AUD 260.21 "back" on a booking nobody paid for, raised in SD-2408),
- * so the order's is_paid decides, and neither figure is shown. A missing
- * is_paid leaves the figures as the api gave them.
+ * refund_owed with the whole price on an unpaid booking (a staging
+ * installation, 17 Dec: AUD 260.21 "back" on a booking nobody paid for, raised
+ * in SD-2408), so the order's is_paid decides, and neither figure is shown. A
+ * missing is_paid leaves the figures as the api gave them.
  */
 const isUnpaid = computed(() => props.order.isPaid === false);
 

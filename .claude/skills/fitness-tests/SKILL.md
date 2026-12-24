@@ -31,6 +31,8 @@ are in `docs/mistakes.md`.
 | `licensed-products.spec.js` | what the app offers when service status cannot be reached |
 | `feature-flags.spec.js` | the product flags stay deleted |
 | `white-label.spec.js` | no copy, template or page title names RemitSo to a brand's customers |
+| → main names no brand | no file but the deploy ledger and the branch map names a brand, in its text or its path; the ledger's brand column is the discovery arm |
+| `fixtures-redaction.spec.js` | every captured `client_payment_account` attribute and every `payment_reference` is a placeholder |
 | `print-logo.spec.js` | a reversed logo is never printed; the full-colour one prints in its place, on a header bar that prints white |
 
 ## Prove it fails. Always.

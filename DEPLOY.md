@@ -66,7 +66,7 @@ per brand:
 | `VITE_HOTELS_ENABLED`, `VITE_FLIGHTS_ENABLED`, `VITE_COUPONS_ENABLED` | **Default false.** One per licensed value-added service; the routes and nav items exist only when on. `VITE_TRAVEL_ENABLED` is gone |
 | `VITE_WALLET_ENABLED` | Default true. Hard off-switch in front of the wallet's own `GET /wallet/subscription` probe |
 | `VITE_SERVICE_STATUS_ENABLED` | Default false. Polls `/client/v1/service-status` and shows the maintenance banner (also before sign-in) |
-| `VITE_VERIFICATION_REQUIRED_ONLY` | Default false. The verification page lists only the document categories the console marks `required`, plus uploaded documents. Needs a console that sends the flag (SD-1223); older consoles hide nothing. Payvel sets it |
+| `VITE_VERIFICATION_REQUIRED_ONLY` | Default false. The verification page lists only the document categories the console marks `required`, plus uploaded documents. Needs a console that sends the flag (SD-1223); older consoles hide nothing. The sister white-label sets it |
 | `VITE_VOLUME_PAYMENT_MERCHANT_ID` | Travel payments only. Unset means travel cannot take payment |
 | `VITE_VOLUME_PAYMENT_ENVIRONMENT` | `SANDBOX` \| `PRODUCTION`, `SANDBOX` when unset - a deployment that forgets it takes no money rather than the wrong money |
 | `VITE_PUSHER_APP_KEY` + host/cluster/scheme | Realtime. `VITE_APP_ENV` must **not** be `local`. |
@@ -184,7 +184,7 @@ them, because main's parent is newer than the branch.
 things about it are not obvious.
 
 **Three-way merge, never a copy.** A first version took main's files wholesale.
-On salvtech - a Spanish deployment, on a *production* branch - that turned
+On one brand - a Spanish deployment, on a *production* branch - that turned
 "Continuar" back into "Continue" and `lang: "es"` back into `"en"`. The brands
 do carry their own edits in these files; they are just small enough to miss on
 a skim. Verify by grepping for something brand-specific after the port, not by
@@ -213,7 +213,7 @@ Current state, against every brand branch:
 | | |
 |---|---|
 | ports cleanly | 27 branches |
-| conflicts in `DocumentTypeItem.vue` | compliant_msb_staging, quiqsend-staging, selamsend_staging, velox_staging, velox_production |
+| conflicts in `DocumentTypeItem.vue` | 5 branches, four staging and one production, named in `docs/tenant-branches.md` |
 
 The five that conflict are the ones that already have Didit or `SUMSUB_APIS`, so
 the strip does not apply and their file differs for some other reason. They need

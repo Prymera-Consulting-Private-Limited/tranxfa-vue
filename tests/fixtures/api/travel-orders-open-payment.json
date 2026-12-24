@@ -225,7 +225,7 @@
     "current_page": 1,
     "total_pages": 1,
     "links": {
-      "self": "https://api-staging.payvel.com.au/client/v1/travel/orders",
+      "self": "https://api-staging.example.com/client/v1/travel/orders",
       "next": null,
       "prev": null
     }

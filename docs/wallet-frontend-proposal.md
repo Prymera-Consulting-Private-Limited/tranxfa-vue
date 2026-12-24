@@ -217,7 +217,7 @@ retry affordance) — a failed wallet payment is just a failed payment.
   rendered inline), along with the verified permanence detail: the wallet number is
   retired and never reissued — re-enrolling later mints a new one.
 - **Dashboard**: a slim balance card above the calculator in the right column
-  (the payvel budget-card slot), showing formatted balance + "Add money", gated on
+  (the sister white-label's budget-card slot), showing formatted balance + "Add money", gated on
   `active`/`paused`. Cheap, and it makes the wallet feel lived-in.
 
 ## 3. Reuse inventory (existing → wallet use)

@@ -109,7 +109,7 @@ plus `signup` / `login` / `verify-email` / `update-*` success envelopes.
 
 ## The hotel journey
 
-Four fixtures were captured from **payvel staging** rather than a local
+Four fixtures were captured from **a staging installation** rather than a local
 console, because hotels need a supplier the local stack does not have
 (SD-1218). They are the real answers to a Los Angeles search for 1-4 October
 2026, trimmed to what the specs read - two hotels of 246, two rates of 18,
@@ -124,8 +124,8 @@ three photos of fifty - with nothing renamed:
 
 **Hand-migrated by SD-1249, pending re-capture.** SD-1245 turned
 `payable_at_property` into a list of charges in the property's own currency, and
-SD-1220 added `rates[].id` on the hotel page. Neither had reached payvel staging
-when these were last captured, so three fixtures were edited by hand to the new
+SD-1220 added `rates[].id` on the hotel page. Neither had reached that staging
+installation when these were last captured, so three fixtures were edited by hand to the new
 shape: the two captured `AUD 67.00` amounts became one `USD 44.00` `city_tax`
 entry, the search results' `null` became `[]`, and the two hotel-page rates
 gained ids (`rate-sd1249-*`). The amounts and ids are illustrative, not captured,
@@ -135,7 +135,7 @@ note.
 
 `tests/hotel-journey.spec.js` mounts the real screens over these and walks
 lookup, results, hotel and hold. The two search fixtures are the shapes the
-payvel results list crashed on before SD-1218, so a re-capture that changes
+sister white-label's results list crashed on before SD-1218, so a re-capture that changes
 them should fail that spec rather than the mappers alone.
 
 **`travel-hotel-view-extras` is not a capture either (SD-1259).** It is
@@ -179,7 +179,7 @@ staging serves SD-2006, and delete this note.
 
 ## Paying for a hotel by bank transfer, and cancelling it (captured)
 
-**Captured from Payvel staging on 19 September 2026**, by walking SD-1269 and
+**Captured from a staging installation on 19 September 2026**, by walking SD-1269 and
 SD-1270 in the browser against a console with SD-1238, SD-1248, SD-1261 and
 SD-1230 deployed. One story, in order:
 
@@ -199,7 +199,9 @@ SD-1230 deployed. One story, in order:
 
 So the ids agree across them: the payment id in Pay Order, in the order view's
 `payments[]`, in `open_payment` and in `held_by.payment_id` is the same payment.
-No money moved, and both bookings were left unpaid.
+No money moved, and both bookings were left unpaid. The account paid into and
+every payment reference are redacted, as **Sanitisation** below lists, so the
+attempts' references, which differed, now read alike.
 
 | Fixture | What it is |
 | ------- | ---------- |
@@ -217,9 +219,9 @@ No money moved, and both bookings were left unpaid.
 
 ## Cancelling a transfer's payment, and paying again (captured)
 
-**Captured from Payvel staging on 27 September 2026**, walking SD-1423 against a
-console with SD-1418 and console #766. The walk used transfer PV-V2-7547953
-(AUD 1.39, Monoova bank transfer). The same files sit in `remitso-frontend-v2`,
+**Captured from a staging installation on 27 September 2026**, walking SD-1423
+against a console with SD-1418 and console #766. The walk used one transfer
+(AUD 1.39, Monoova bank transfer), whose number now reads `XX-X0-0000000`. The same files sit in `remitso-frontend-v2`,
 whose `README-transfer-cancel-payment.md` carries the full account.
 
 | Fixture | What it is |
@@ -237,12 +239,13 @@ the cancel still takes the transfer's `id`.
 
 `total_payment_amount` and `total_payment_amount_formatted` are set by hand to
 `1.39`, the values the same payments read after console #766. Before that fix
-the console sent `"1"` and `"1.00"`. The receiving account number is replaced
-with `123456789`.
+the console sent `"1"` and `"1.00"`. The account paid into, every payment
+reference and the recipient's name and bank details are redacted, as
+**Sanitisation** below lists.
 
 ## A payment method's fee and limits (captured)
 
-**Captured from Payvel staging on 17 October 2026**, walking SD-1792 against
+**Captured from a staging installation on 17 October 2026**, walking SD-1792 against
 console 2026.10.6. The AUD → FJD fee rule gave Bank Transfer a 4.75 fee, a
 20.00 minimum and a 5.00 multiple, and PayID nothing. The quote was AUD 25 to
 a Fijian mobile wallet, made with Send Money to Recipient.
@@ -250,11 +253,11 @@ a Fijian mobile wallet, made with Send Money to Recipient.
 | Fixture | What it is |
 | ------- | ---------- |
 | `quote-saved-method-fees` | `GET /quote/{id}`: each of `payment_methods[]` with its `fee`, `total_amount`, `min_amount` and `amount_multiplier`. Bank Transfer totals 29.75 while the quote's own total is 25.00 |
-| `transaction-detail-method-fee` | `GET /transaction/{id}` for the same quote confirmed by Bank Transfer: `method_fee` 4.75, the payment `PENDING` for 29.75 (PV-V2-1226358, cancelled after the capture) |
+| `transaction-detail-method-fee` | `GET /transaction/{id}` for the same quote confirmed by Bank Transfer: `method_fee` 4.75, the payment `PENDING` for 29.75 (its number now `XX-X0-0000000`, cancelled after the capture) |
 
 The recipient's name and mobile number are replaced with `Test Recipient` and
-`7000000`, and the receiving account number with `123456789`. Nothing else is
-changed.
+`7000000`, and the account paid into and the payment reference are redacted,
+as **Sanitisation** below lists. Nothing else is changed.
 
 ## Flights: what each fare is (captured)
 
@@ -265,7 +268,7 @@ for two of its offers and for a Jetstar offer.
 
 | Fixture | Endpoint |
 | ------- | -------- |
-| `flights-search-syd-mel` | `POST /travel/flights/search`. The body itself, not wrapped in `data`. Trimmed to 7 of its 98 offers (`total_offers` still says 98), otherwise exactly as sent |
+| `flights-search-syd-mel` | `POST /travel/flights/search`. The body itself, not wrapped in `data`. Trimmed to 7 of its 98 offers (`total_offers` still says 98), otherwise as sent apart from the scrubbing **Sanitisation** lists |
 | `flights-branded-fares-va-one-stop` | `GET /travel/flights/offer/{offer}/branded-fares` for offer `01a2a43b-e171-72d1-8470-263e3043a232`, VA515 + VA734 via OOL: Lt, Ch, Fl (economy) and Bu (business) |
 | `flights-branded-fares-qf-non-stop` | The same for offer `01a2a43b-e13a-732e-97b9-519cc8dad5b0`, QF439: Flex (economy), Bus and Jflx (business) |
 | `flights-branded-fares-none` | The same for a Jetstar offer: `fares` is `[]`. Jetstar offers none |
@@ -292,8 +295,8 @@ draw the flights from the chosen search offer rather than from these:
 One quote was captured as well, `flights-quote-va-fl`:
 `GET /travel/flights/quote/{quote}` for a quote made on a staging installation
 on 23 December 2026 from the Fl fare option of VA515 + VA734 via OOL. Like the
-search, it is the body itself, not wrapped in `data`, and it is exactly as
-sent. Its fare is Fl, `ECONOMY`, `pieces` 1, `refund` `FEE`, `change`
+search, it is the body itself, not wrapped in `data`, and it is as sent apart
+from the scrubbing **Sanitisation** lists. Its fare is Fl, `ECONOMY`, `pieces` 1, `refund` `FEE`, `change`
 `NO_FEE`: the same object as the Fl option's, as are its price lines and its
 total of AUD 393.70. It carries the fare-options quirks above: `carrier.name`
 is `"VA"`, `aircraft.name` is `"73H"`, both arrival terminals are `null` and
@@ -349,8 +352,9 @@ keeps its value; `payable_at_property` is added as `[]`, as the console sends
 it for every cancelled booking; and `cancellation` holds an `ACCEPTED` request
 with `can_cancel_now` false and no quote, in `OrderViewController`'s shape. The
 amounts are the booking's own: it was non-refundable, so nothing is owed back.
-`travel-order-view-complete` is left as captured, without either new key, which
-is what a console older than SD-2080 sends. Re-capture by cancelling a booking
+`travel-order-view-complete` is left as captured, apart from the scrubbing
+**Sanitisation** lists, without either new key, which is what a console older
+than SD-2080 sends. Re-capture by cancelling a booking
 on a staging console that carries SD-2080, and delete this paragraph.
 
 PayID cannot be captured at all: the provider's sandbox refuses it. Nothing
@@ -365,12 +369,35 @@ Captures are scrubbed before they land here:
 - Laravel debug bodies reduced to `message` / `type` / `exception`; stack
   traces and absolute paths removed.
 - Session tokens replaced.
-- The account number of a real receiving account replaced with `123456789`.
+- The whole of every `client_payment_account`'s `attributes` (the account a
+  customer pays into), not only its number: Account Name becomes
+  `Test Collections Pty Ltd`, BSB `000-000` and Account Number `123456789`. An
+  attribute with any other key keeps its shape with every letter replaced by
+  `X` and every digit by `0`.
+- Every `payment_reference`, wherever it sits, the same way: every letter `X`,
+  every digit `0`, every other character kept (`XX0000000`, `XX-X0-0000000`).
+  Where the same value appears under another key - a `transaction_number`, a
+  `shared_reference`, a `held_by.reference`, a sentence - it is replaced there
+  too, so a suffix such as `-001` survives on `XX-X0-0000000-001`.
+- A staging installation's api host in a pagination link replaced with
+  `api-staging.example.com`.
 - A staging recipient's name and number replaced with `Test Recipient` and
-  `7000000`.
+  `7000000`, and any other detail of their account (an IFSC code) by its own
+  shape, every letter an `X` and every digit a `0`.
 
+`scripts/sanitise-fixtures.py` makes the first three of these and none of the
+rest: the account, reference, host and recipient scrubs are made by hand.
 `tests/fixtures-contract.spec.js` asserts no `AKIA…` key or `/Users/` path
-survives, so a careless re-capture fails the suite.
+survives, and `tests/fixtures-redaction.spec.js` that every
+`client_payment_account` attribute and every `payment_reference` is one of the
+placeholders above, so a careless re-capture fails the suite. The redaction
+spec cannot see a bank detail under another key, a recipient, nor the
+reference repeated in another field: read a re-capture's diff for
+`transaction_number`, `shared_reference` and `held_by.reference`. The
+placeholders are the ones the sister white-label's copies of these fixtures
+use, so a fixture shared by the two repositories reads the same in both, apart
+from `travel-orders-open-payment`'s pagination host, which only this
+repository replaces.
 
 Note the profile endpoint **masks the email local part**
 (`re*************@gmail.com`). Never assert a full address.
@@ -385,7 +412,8 @@ scripts/capture-api-fixtures.sh
 ```
 
 It signs up a fresh customer, walks the whole onboarding and transfer flow,
-writes `tests/fixtures/api/`, and sanitises the result.
+writes `tests/fixtures/api/`, and runs `scripts/sanitise-fixtures.py` over the
+result, which makes only the scrubs **Sanitisation** says it makes.
 
 Every re-capture churns UUIDs, timestamps and the generated email, so the diff
 is always large. Read it for **shape** changes — a renamed or vanished field —

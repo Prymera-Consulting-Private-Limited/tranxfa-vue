@@ -589,8 +589,8 @@ describe('every t() call can reach a t', () => {
 // at all - it throws "Unterminated closing brace" and kills the component that
 // renders it - while `{country}` where the English says `{commonName}`
 // compiles and then never resolves, so the customer reads the literal
-// "{country}". Five of the first kind and three of the second reached the
-// Xenvia deploy; one of them crashed the recipient page and another sat on the
+// "{country}". Five of the first kind and three of the second reached one
+// brand's deploy; one of them crashed the recipient page and another sat on the
 // card payment screen. Nothing here is about wording, so it holds for every
 // locale a brand ships, not only the ones we can read.
 describe('every locale compiles and keeps the English placeholders', () => {
@@ -643,7 +643,7 @@ describe('every locale compiles and keeps the English placeholders', () => {
 // that IS reachable borrows a key from one of them.
 //
 // QuoteDisplay.vue did exactly that: it labelled the transfer wizard's quote
-// summary with `travel.destination` and `wallet.amount`. On Xenvia the licence
+// summary with `travel.destination` and `wallet.amount`. On one brand the licence
 // returns no products at all, so those two namespaces were untranslated on
 // purpose - and a customer sending money read "Destination" and "Amount" in
 // English on the last screen before paying. Found by walking the deployed app;
@@ -700,7 +700,7 @@ describe('a reachable screen does not borrow copy from a product namespace', () 
 // In any other locale a translator is handed the bare word "title" with no
 // context; the moment one translates it the dropdown resolves a property that
 // does not exist, every option renders blank, and a required field cannot be
-// filled. Xenvia's Spanish catalogue carried both entries untranslated - one
+// filled. One brand's Spanish catalogue carried both entries untranslated - one
 // edit away from it.
 describe('a dropdown reads its property name, not the catalogue', () => {
   const under = (dir) => readdirSync(dir, {withFileTypes: true}).flatMap((entry) => {
@@ -739,7 +739,7 @@ describe('a dropdown reads its property name, not the catalogue', () => {
 //
 //     label: ( quote.recipient?.wholeName || t('recipient.recipient') ) + ' Gets',
 //
-// A hardcoded English word concatenated onto a name. On Xenvia that rendered
+// A hardcoded English word concatenated onto a name. On one brand that rendered
 // "Beneficiario Gets" - a Spanish word beside an English one - on the last
 // screen before the customer pays. A translated key for the whole sentence
 // already existed and was going unused.

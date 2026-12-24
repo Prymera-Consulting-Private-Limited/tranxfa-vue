@@ -19,10 +19,11 @@ import {flag} from '@/feature_flags.js';
  *
  *   required   ask for it, and do not let the customer past until it is given.
  *              tranxfa's behaviour, and the default.
- *   optional   ask for it, and offer "Skip for now". quiqsend built exactly
+ *   optional   ask for it, and offer "Skip for now". One brand built exactly
  *              this by hand on its branch, down to the button and the copy.
- *   omitted    never ask. payvel, which has no AddressInformation component at
- *              all - targeting the step there would render nothing.
+ *   omitted    never ask. The sister white-label, which has no
+ *              AddressInformation component at all - targeting the step there
+ *              would render nothing.
  *
  * None of these mean the address is never collected. The transfer wizard still
  * asks when the backend answers 412 `incomplete_customer_address` on confirm.
@@ -37,10 +38,11 @@ export function addressCollection() {
         return mode;
     }
 
-    // The boolean this replaces. payvel's Amplify environment sets it to false
-    // today, and payvel cannot render an address step, so ignoring it here
-    // would point that deployment at a screen that does not exist. It keeps
-    // working until every environment has moved to VITE_ONBOARDING_ADDRESS.
+    // The boolean this replaces. The sister white-label's Amplify environment
+    // sets it to false today, and that build cannot render an address step, so
+    // ignoring it here would point that deployment at a screen that does not
+    // exist. It keeps working until every environment has moved to
+    // VITE_ONBOARDING_ADDRESS.
     const legacy = import.meta.env.VITE_ONBOARDING_COLLECT_ADDRESS;
 
     if (legacy !== undefined && legacy !== '') {

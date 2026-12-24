@@ -148,6 +148,14 @@ Use the `port-to-tenant-branches` skill. The rules it enforces:
    target branch. Only the via-branch is ever offered up for deletion after
    the merge.
 
+**The KYC-fix port's conflicts.** `DEPLOY.md` describes `scripts/port-kyc-fix.sh`
+and counts five branches whose `DocumentTypeItem.vue` conflicts, because they
+already have Didit or `SUMSUB_APIS`. They are named here, since main names no
+brand anywhere else: `compliant_msb_staging`, `quiqsend-staging`,
+`selamsend_staging`, `velox_staging` and `velox_production`. Each needs a
+person. That was the state when the script was written; QuiqSend has since
+been offboarded.
+
 ## A brand's copy after a merge
 
 This used to be the hardest part of a brand merge and it is not any more.
