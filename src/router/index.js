@@ -9,6 +9,20 @@ import { useCustomerUtils } from '@/composables/customer_utils.js'
 import { PRODUCT } from '@/licensed_products.js'
 import { offersProduct, productsSettled } from '@/composables/service_status.js'
 
+// A page turn changes the page and nothing else. A filter, the sort and Clear
+// all go back to the first page as they change, so the page moving alongside
+// anything else is not a turn. Values compare as the url spells them: a star
+// read off a fresh url is '5', and the view writes the same star as ['5'].
+function isPageTurn(to, from) {
+  const { page: toPage, ...toRest } = to.query ?? {}
+  const { page: fromPage, ...fromRest } = from.query ?? {}
+  if (String(toPage ?? '') === String(fromPage ?? '')) {
+    return false
+  }
+  const keys = new Set([...Object.keys(toRest), ...Object.keys(fromRest)])
+  return [...keys].every(key => String(toRest[key] ?? '') === String(fromRest[key] ?? ''))
+}
+
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
@@ -91,6 +105,10 @@ const router = createRouter({
         requiresProduct: PRODUCT.HOTELS,
         titleKey: 'routes.hotels',
         description: '',
+        // Its filters, sort and page live on the url, so each tick is a
+        // navigation that must not send the customer back to the top. A
+        // page turn still does (scrollBehavior below).
+        keepScroll: true,
       },
     }, {
       path: '/travel/hotel/:id/:slug',
@@ -359,7 +377,10 @@ const router = createRouter({
   ],
   // Back and forward restore where the customer was; a new page starts at the
   // top, or at the anchor it asked for. A page that keeps what is chosen on it
-  // in its own url (keepScroll) stays where it is when only that url changes.
+  // in its own url (keepScroll) stays where it is when only that url changes,
+  // unless the change is a page turn: the customer pressed Next at the foot of
+  // the list, and the next page starts at its top. A list without a page never
+  // turns one.
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition
@@ -367,7 +388,7 @@ const router = createRouter({
     if (to.hash) {
       return { el: to.hash, top: 16 }
     }
-    if (to.meta?.keepScroll && to.name === from.name) {
+    if (to.meta?.keepScroll && to.name === from.name && !isPageTurn(to, from)) {
       return false
     }
     return { top: 0 }

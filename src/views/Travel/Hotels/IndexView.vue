@@ -143,8 +143,6 @@ const pagedResults = computed(() => {
   return sortedResults.value.slice(start, start + HOTELS_PER_PAGE);
 });
 
-const resultsTop = ref(null);
-
 /**
  * Everything but the criteria itself, folded into one url so a filter tweak,
  * a sort change or a page turn all replay the same way the search does.
@@ -179,10 +177,11 @@ function updateSort(value) {
   router.replace({query: getListQuery({sort: value, page: 1})});
 }
 
+// The router starts each new page at the top (scrollBehavior). Scrolling here
+// as well raced it: this smoothly to the results, the router straight to the
+// top as the url landed.
 function goToPage(next) {
   router.replace({query: getListQuery({page: next})});
-
-  resultsTop.value?.scrollIntoView({behavior: 'smooth', block: 'start'});
 }
 
 // There is nothing to filter while a search is in flight or came back with nothing.
@@ -494,7 +493,7 @@ function viewHotel(hotel) {
               @update:filters="updateFilters"
               class="lg:col-span-1"
           />
-          <section ref="resultsTop" :class="[showFilters ? 'mt-4 lg:col-span-3 lg:mt-0' : 'lg:col-span-4', 'scroll-mt-6 space-y-4']">
+          <section :class="[showFilters ? 'mt-4 lg:col-span-3 lg:mt-0' : 'lg:col-span-4', 'space-y-4']">
             <!-- Nothing searched yet -->
             <EmptyHotels
                 v-if="!hasDestination"
