@@ -463,3 +463,59 @@ turn it red before it is trusted (PM-001).
 
 **Status:** open — adopted in SD-2450; to be confirmed on the next source
 guard.
+
+---
+
+## PM-015 — A scrub list named fields, not the object
+
+**What happened:** `tests/fixtures/README.md` lists how a capture is scrubbed
+before it is committed. For the account a customer pays into, it named one
+field: "The account number of a real receiving account replaced with
+`123456789`." The captures walked on a staging installation between 19
+September and 17 October 2026 followed that list exactly. The account number
+was replaced. The same account's BSB and its holder's name, a company name,
+stayed as captured, and so did every `payment_reference`, in eleven fixtures.
+The same references were repeated, also as captured, as `transaction_number`,
+`shared_reference` and a refusal's `held_by.reference` in the fixtures, in two
+lines of the README and in three specs' assertions. Two of the transfer
+captures also kept the staging recipient's name and bank account, which the
+list did name: applied by hand, it missed them. The holder's name was also a
+brand's, which broke a second rule: main names no brand. A person reading the
+fixtures found it. No check could have.
+
+**Root cause:** the list named fields, each added when somebody noticed it. A
+list of fields covers what its author thought of, and the next capture brings
+a field nobody did. The unit that holds a bank detail is the object,
+`client_payment_account`, and each of its attributes is as sensitive as the one
+the list named. Nothing compared the list with the payloads:
+`tests/fixtures-contract.spec.js` asserted only the two things the list was
+first written for (AWS keys and local paths), so a green suite read as
+"scrubbed".
+
+**Cost or risk:** a real collecting account's BSB and holder, and real payment
+references, in the working tree of the mainline every brand branch is cut from,
+so any brand branch that merges main carries them. A brand's company name was in
+that mainline too. The sister white-label and `remitso-frontend-v2` held the
+same captures, and one of v2's also held the collecting PayID; all three were
+redacted the same day. Git history still holds them: redacting the working tree
+stops the spread but does not remove them.
+
+**SOP:**
+1. A capture redacts whole objects, never a list of fields: every attribute of
+   every `client_payment_account`, and every `payment_reference` wherever it
+   sits. Account Name becomes `Test Collections Pty Ltd`, BSB `000-000`,
+   Account Number `123456789`. Any other value keeps its shape, with every
+   letter `X` and every digit `0`. The sister white-label's copies use the same
+   placeholders.
+2. Before a capture is committed, search the whole repository for each original
+   value it replaces, and replace every place it repeats: a `transaction_number`,
+   a `shared_reference`, a `held_by`, the README's prose or a spec's assertion.
+3. `tests/fixtures-redaction.spec.js` walks every JSON file under
+   `tests/fixtures` and fails, naming the file and field, on an account
+   attribute or payment reference that is not a placeholder.
+   `tests/white-label.spec.js` fails on a brand's name in any file except the
+   deploy ledger and the branch map. Both were proven to fail before being
+   trusted (PM-001).
+
+**Status:** open — adopted on 25 Dec 2026 for the eleven fixtures; to be
+confirmed on the next capture.
