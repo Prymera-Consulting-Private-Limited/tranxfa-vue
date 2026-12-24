@@ -148,8 +148,12 @@ const MIGRATED = [
   'src/views/Travel/Flights/Partials/AirportPicker.vue',
   'src/views/Travel/Flights/Partials/FareOptions.vue',
   'src/views/Travel/Flights/Partials/FlightCancellation.vue',
+  // SD-2450: each result's flight details.
+  'src/views/Travel/Flights/Partials/FlightDetails.vue',
   // SD-2438: what a fare is.
   'src/views/Travel/Flights/Partials/FlightFareSummary.vue',
+  // SD-2450: filtering and sorting the results.
+  'src/views/Travel/Flights/Partials/FlightFilters.vue',
   'src/views/Travel/Flights/Partials/FlightItinerary.vue',
   'src/views/Travel/Flights/Partials/FlightOfferCard.vue',
   'src/views/Travel/Flights/Partials/FlightOrderCard.vue',
@@ -157,6 +161,10 @@ const MIGRATED = [
   'src/views/Travel/Flights/Partials/FlightPriceLines.vue',
   'src/views/Travel/Flights/Partials/FlightSearchBar.vue',
   'src/views/Travel/Flights/Partials/FlightSeatsReleased.vue',
+  // SD-2450: the flights one by one, shared by the review, the booking and
+  // the results' flight details.
+  'src/views/Travel/Flights/Partials/FlightSegments.vue',
+  'src/views/Travel/Flights/Partials/FlightSort.vue',
   'src/views/Travel/Flights/Partials/PayByCountdown.vue',
   'src/views/Travel/Flights/Partials/TravellerForm.vue',
   'src/views/Travel/Flights/QuoteView.vue',

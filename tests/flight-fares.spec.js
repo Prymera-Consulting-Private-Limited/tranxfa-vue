@@ -52,6 +52,8 @@ const {default: FlightOrder} = await import('@/models/travel/flights/flight_orde
 const lines = await import('@/composables/travel/flights/fare_lines.js');
 const {default: FlightFareSummary} = await import('@/views/Travel/Flights/Partials/FlightFareSummary.vue');
 const {default: FareOptions} = await import('@/views/Travel/Flights/Partials/FareOptions.vue');
+const {default: FlightDetails} = await import('@/views/Travel/Flights/Partials/FlightDetails.vue');
+const {default: FlightOfferCard} = await import('@/views/Travel/Flights/Partials/FlightOfferCard.vue');
 const {default: SearchView} = await import('@/views/Travel/Flights/IndexView.vue');
 const {default: QuoteView} = await import('@/views/Travel/Flights/QuoteView.vue');
 const {default: BookingView} = await import('@/views/Travel/Flights/Bookings/ItemView.vue');
@@ -142,9 +144,11 @@ const MARKINGS = ['as sent', 'NOT_STATED', 'UNKNOWN_FUTURE_VALUE'];
 const marked = (raw, marking) => marking === 'as sent' ? raw : {...raw, fare: {...raw.fare, refund: marking, change: marking}};
 
 // Every screen that draws a fare, which the guards below read whole.
+// SD-2450: a result's flight details, opened from its card on the results.
 const FARE_SCREENS = [
     'src/views/Travel/Flights/Bookings/ItemView.vue',
     'src/views/Travel/Flights/Partials/FareOptions.vue',
+    'src/views/Travel/Flights/Partials/FlightDetails.vue',
     'src/views/Travel/Flights/QuoteView.vue',
 ];
 
@@ -271,6 +275,8 @@ const drawn = (offer) => keep(mount(FlightFareSummary, {
 }));
 
 const options = (offer, fares, busyId = null) => keep(mount(FareOptions, {props: {offer, fares, busyId}}));
+
+const details = offer => keep(mount(FlightDetails, {props: {offer}}));
 
 async function review(data) {
     answerGets({[`${BASE}/quote/${data.id}`]: data, '/client/v1/countries': {data: []}});
@@ -581,6 +587,16 @@ describe('a fare never says more than the airline marked', () => {
         }
     });
 
+    // SD-2450: a result's flight details. Only search offers open there, but
+    // every captured fare is given, as on the other screens.
+    it.each(MARKINGS)('says neither in a result\'s flight details, marked %s', (marking) => {
+        for (const {source, raw} of everyCapturedFare()) {
+            const wrapper = details(FlightOffer.getInstance(marked(raw, marking)));
+
+            expect(everythingSaid(wrapper).filter(text => NEVER_SAID.test(text)), `${source} ${raw.id}`).toEqual([]);
+        }
+    });
+
     // FARE_SCREENS is written by hand, so this keeps it whole: a screen that
     // starts drawing a fare - the payment page, the results under SD-2450 -
     // joins the list, and the guards above, or this fails.
@@ -636,6 +652,12 @@ describe('a fare never says more than the airline marked', () => {
     it('never draws a brand code on the booking', async () => {
         for (const {source, raw} of everyCapturedFare()) {
             expect(codesDrawn(await booking(order(raw.fare, raw.itineraries)), [raw]), `${source} ${raw.id}`).toEqual([]);
+        }
+    });
+
+    it('never draws a brand code in a result\'s flight details', () => {
+        for (const {source, raw, offer} of everyCapturedFare()) {
+            expect(codesDrawn(details(offer), [raw]), `${source} ${raw.id}`).toEqual([]);
         }
     });
 
@@ -928,16 +950,48 @@ describe('choosing a captured fare from the results', () => {
         expect(router.currentRoute.value.name).toBe('flightQuote');
     });
 
-    // SD-2450 adds the fare lines to the results. Until then the cards carry
-    // none, so the lines are first read on the fare options. The words are
+    // The button under each card that opens its flight details.
+    const detailsToggles = wrapper => wrapper.findAll('article button[aria-controls]');
+
+    // SD-2450 draws each fare in its card's flight details, which stay closed
+    // until asked for, and draw nothing until then. A closed card carries no
+    // fare lines, so the results read as journeys and prices. The words are
     // read as well as the component, so a card that drew fareLines() itself
     // is caught too.
-    it('draws no fare lines on the results themselves', async () => {
+    it('draws no fare lines on a closed result card', async () => {
         const {wrapper} = await results({});
 
         expect(wrapper.findAll('article')).toHaveLength(7);
+        expect(detailsToggles(wrapper).map(toggle => toggle.attributes('aria-expanded'))).toEqual(Array(7).fill('false'));
         expect(wrapper.findAllComponents(FlightFareSummary)).toHaveLength(0);
         expect(wrapper.text()).not.toMatch(/checked bag|free changes|changes for a fee|refundable|first flight/i);
+    });
+
+    // Opened, each card says its own fare as its fare options card would: the
+    // name and the bag, and on the Choice fare the first-flight note. Every
+    // search offer's refund and change are NOT_STATED, so nothing is said of
+    // either - least of all a refusal.
+    it('draws each fare\'s name and bag in its opened flight details, and no refusal', async () => {
+        const {wrapper} = await results({});
+
+        for (const toggle of detailsToggles(wrapper)) {
+            await toggle.trigger('click');
+        }
+
+        const cards = wrapper.findAllComponents(FlightOfferCard);
+        expect(cards.map(card => card.props('offer').id)).toEqual(SEARCH().offers.map(raw => raw.id));
+
+        for (const card of cards) {
+            const id = card.props('offer').id;
+            const summary = card.findComponent(FlightFareSummary);
+
+            expect(summary.text(), id).toContain('Fare');
+            expect(titleOf(summary), id).toBe(SAYS[id].title);
+            expect(linesOf(summary), id).toEqual(SAYS[id].lines);
+            expect(linesOf(summary).filter(line => /refund|change/i.test(line)), id).toEqual([]);
+        }
+
+        expect(everythingSaid(wrapper).filter(text => NEVER_SAID.test(text))).toEqual([]);
     });
 });
 

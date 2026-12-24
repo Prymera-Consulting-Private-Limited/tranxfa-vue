@@ -2,7 +2,8 @@
 import {computed} from 'vue';
 import {useI18n} from 'vue-i18n';
 import FlightItinerary from '@/models/travel/flights/flight_itinerary.js';
-import {cabinLabel, getDuration, localTime} from '@/composables/travel/flights/flight_utils.js';
+import FlightSegments from '@/views/Travel/Flights/Partials/FlightSegments.vue';
+import {getDuration, localTime} from '@/composables/travel/flights/flight_utils.js';
 
 const {t} = useI18n();
 
@@ -68,6 +69,14 @@ const stopsLabel = computed(() => {
   return t('flights.itinerary.stops', {count: props.itinerary.stops}, props.itinerary.stops);
 });
 
+const via = computed(() => {
+  if (!props.itinerary.connections.length) {
+    return null;
+  }
+
+  return t('flights.itinerary.via', {airports: props.itinerary.connections.join(', ')});
+});
+
 const operatedBy = computed(() => {
   const names = props.itinerary.segments
       .map(segment => segment.operatingCarrier?.name)
@@ -75,26 +84,6 @@ const operatedBy = computed(() => {
 
   return [...new Set(names)];
 });
-
-/**
- * Time on the ground between two flights, from one's local landing to the
- * next's local take-off at the same airport.
- *
- * @param {number} index The flight that lands.
- * @returns {string|null}
- */
-function layover(index) {
-  const landed = localTime(props.itinerary.segments[index]?.arrival.at);
-  const leaves = localTime(props.itinerary.segments[index + 1]?.departure.at);
-
-  if (!landed || !leaves) {
-    return null;
-  }
-
-  const minutes = leaves.diff(landed, 'minutes');
-
-  return minutes > 0 ? t('flights.itinerary.duration', {hours: Math.floor(minutes / 60), minutes: minutes % 60}) : null;
-}
 </script>
 
 <template>
@@ -117,9 +106,15 @@ function layover(index) {
               aria-hidden="true"
           />
         </div>
+        <!-- "1 stop via OOL" as one message (SD-2450), with the airports in a
+        quieter weight: the space between the two is the catalogue's, not the
+        template's, and a language can put them the other way round. -->
         <p :class="[itinerary.stops === 0 ? 'text-success-700' : 'text-gray-600', 'text-xs/5 font-medium']">
-          {{ stopsLabel }}
-          <span v-if="itinerary.connections.length" class="font-normal text-gray-500">{{ $t('flights.itinerary.via', {airports: itinerary.connections.join(', ')}) }}</span>
+          <i18n-t v-if="via" keypath="flights.itinerary.stopsVia" scope="global">
+            <template #stops>{{ stopsLabel }}</template>
+            <template #via><span class="font-normal text-gray-500">{{ via }}</span></template>
+          </i18n-t>
+          <template v-else>{{ stopsLabel }}</template>
         </p>
       </div>
       <div class="min-w-0 text-right">
@@ -140,43 +135,8 @@ function layover(index) {
       always said. -->
       <span v-if="operatedBy.length" class="text-warning-800"> · {{ $t('flights.itinerary.operatedBy', {carrier: operatedBy.join(', ')}) }}</span>
     </p>
-    <ol v-if="detailed" class="mt-4 space-y-3 border-t border-dashed border-gray-200 pt-4">
-      <li v-for="(segment, index) in itinerary.segments" :key="index">
-        <div class="rounded-xl bg-gray-50 px-4 py-3 ring-1 ring-gray-200">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <p class="text-sm/6 font-semibold text-gray-900">{{ segment.carrier.name }} <span class="font-normal text-gray-500">{{ segment.flightNumber }}</span></p>
-            <p class="text-xs/5 text-gray-500">
-              <template v-if="segment.cabin">{{ cabinLabel(segment.cabin) }}</template>
-              <template v-if="segment.cabin && segment.aircraft?.name"> · </template>
-              <template v-if="segment.aircraft?.name">{{ segment.aircraft.name }}</template>
-            </p>
-          </div>
-          <p v-if="segment.operatingCarrier" class="text-xs/5 text-warning-800">{{ $t('flights.itinerary.operatedBy', {carrier: segment.operatingCarrier.name}) }}</p>
-          <dl class="mt-2 grid grid-cols-2 gap-3 text-sm/6">
-            <div>
-              <dt class="text-xs/5 text-gray-500">{{ $t('flights.itinerary.departs') }}</dt>
-              <dd class="font-medium text-gray-900 tabular-nums">{{ localTime(segment.departure.at)?.format('ddd, D MMM, HH:mm') }}</dd>
-              <dd class="text-gray-700">
-                {{ segment.departure.iataCode }}
-                <span v-if="segment.departure.terminal" class="text-xs/5 text-gray-500"> · {{ $t('flights.itinerary.terminal', {terminal: segment.departure.terminal}) }}</span>
-              </dd>
-            </div>
-            <div>
-              <dt class="text-xs/5 text-gray-500">{{ $t('flights.itinerary.arrives') }}</dt>
-              <dd class="font-medium text-gray-900 tabular-nums">{{ localTime(segment.arrival.at)?.format('ddd, D MMM, HH:mm') }}</dd>
-              <dd class="text-gray-700">
-                {{ segment.arrival.iataCode }}
-                <span v-if="segment.arrival.terminal" class="text-xs/5 text-gray-500"> · {{ $t('flights.itinerary.terminal', {terminal: segment.arrival.terminal}) }}</span>
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <p v-if="index < itinerary.segments.length - 1" class="mt-3 px-4 text-xs/5 text-gray-500">
-          {{ layover(index)
-            ? $t('flights.itinerary.changeAtFor', {airport: segment.arrival.iataCode, time: layover(index)})
-            : $t('flights.itinerary.changeAt', {airport: segment.arrival.iataCode}) }}
-        </p>
-      </li>
-    </ol>
+    <!-- Every flight on the way, drawn as each result's flight details draw
+    them. -->
+    <FlightSegments v-if="detailed" :itinerary="itinerary" class="mt-4 border-t border-dashed border-gray-200 pt-4" />
   </div>
 </template>

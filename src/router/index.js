@@ -171,6 +171,9 @@ const router = createRouter({
         requiresProduct: PRODUCT.FLIGHTS,
         titleKey: 'routes.flights',
         description: '',
+        // SD-2450: its filters and sort live on the url, so each tick is a
+        // navigation that must not send the customer back to the top.
+        keepScroll: true,
       },
     }, {
       path: '/travel/flights/quote/:id',
@@ -354,12 +357,18 @@ const router = createRouter({
       },
     }
   ],
+  // Back and forward restore where the customer was; a new page starts at the
+  // top, or at the anchor it asked for. A page that keeps what is chosen on it
+  // in its own url (keepScroll) stays where it is when only that url changes.
   scrollBehavior(to, from, savedPosition) {
     if (savedPosition) {
       return savedPosition
     }
     if (to.hash) {
       return { el: to.hash, top: 16 }
+    }
+    if (to.meta?.keepScroll && to.name === from.name) {
+      return false
     }
     return { top: 0 }
   },
