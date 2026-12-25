@@ -193,6 +193,42 @@
       "weDidntGetAn": "We didn't get an answer from the server, so we've refreshed this page. If it still shows a failed payment, you can try again.",
       "weCouldntReachThe": "We couldn't reach the server. Check your transfers before trying again, so you are not charged twice.",
       "weCouldntStartA2": "We couldn't start a new payment. Please try again."
+    },
+    "sendAgain": {
+      "loading": "Loading your transfer...",
+      "weCouldntLoadThisTransfer": "We couldn't load this transfer",
+      "allTransfers": "All transfers",
+      "sendAgainToRecipient": "Send again to {recipient}",
+      "methodInCountry": "{method} in {country}",
+      "whichAmount": "Which amount do you want to set?",
+      "whatYouSend": "What you send",
+      "whatTheyReceive": "What they receive",
+      "youSend": "You send",
+      "recipientReceives": "{recipient} receives",
+      "earlierTransferWasFor": "Your earlier transfer was for {amount}.",
+      "seeTodaysQuote": "See today's quote",
+      "gettingTodaysQuote": "Getting today's quote...",
+      "enterAnAmount": "Enter an amount greater than zero.",
+      "todaysQuote": "Today's quote",
+      "todaysRate": "This quote uses today's rate, not the rate of your earlier transfer.",
+      "quotedAnotherAmount": "We can't send that amount, so this quote is for {amount} instead.",
+      "recipientNoLongerSaved": "{recipient} is no longer one of your recipients. You'll choose who receives this transfer next.",
+      "recipientPaidAnotherWay": "{recipient} no longer receives money this way. You'll choose who receives this transfer next.",
+      "payoutPartner": "Payout partner",
+      "previousPartnerGone": "{partner}, who paid out your earlier transfer, no longer pays out this way.",
+      "changeAmount": "Change amount",
+      "continue": "Continue",
+      "accountUnderReview": "We are reviewing your account before you can send money. Please try again later, or contact support if you need help sooner.",
+      "backToYourTransfer": "Back to your transfer",
+      "noLongerOffered": "This way of sending is no longer offered, so this transfer can't be sent again as it was. Nothing has been sent.",
+      "startANewTransfer": "Start a new transfer",
+      "transferNotFound": "We couldn't find this transfer to send it again.",
+      "pricingUnavailable": "We couldn't price this transfer just now. Nothing has been sent. Please try again in a few minutes.",
+      "weCouldNotGetAQuote": "We couldn't get today's quote. Nothing has been sent. Please try again."
+    },
+    "payoutPartner": {
+      "amountCannotGoThrough":"This amount can't go through {requested}, so {partner} will pay it out.",
+      "weCouldNotChangePartner": "We couldn't change the payout partner. Your quote is as it was. Please try again."
     }
   },
   "payment": {
@@ -293,7 +329,8 @@
     "weCouldntStartYour": "We couldn't start your transfer. Nothing has been sent. Please try again.",
     "rateBeforeCouponCode": "Rate before coupon {code}",
     "couponCode": "Coupon {code}",
-    "theRecipient": "Recipient"
+    "theRecipient": "Recipient",
+    "payoutPartner": "Payout Partner"
   },
   "recipient": {
     "aBusinessRecipient": "A business recipient",
@@ -658,6 +695,8 @@
     "copyright": "© {year} {appName}.",
     "sentAmountViaMethod": "Sent {foreignAmountCurrencyPrefixed} via {title}",
     "amountToRecipient": "{amount} to {recipient}",
+    "sendAgain": "Send again",
+    "sendAgainTo": "Send again to {recipient}",
     "changePasswordTitle": "Change your password",
     "personalDetailsTitle": "Your personal details",
     "addressTitle": "Your address"
@@ -1070,6 +1109,7 @@
     "recipients": "Recipients",
     "resetPassword": "Reset Password",
     "secureLoginVerification": "Secure Login Verification",
+    "sendAgain": "Send Again",
     "sendMoney": "Send Money",
     "settings": "Settings",
     "signIn": "Sign in",

@@ -361,6 +361,33 @@ PayID cannot be captured at all: the provider's sandbox refuses it. Nothing
 here is a PayID payment, and nothing in the app assumes which rail's
 attributes it is showing.
 
+## Send again and the payout partner (SD-2460), written by hand
+
+No staging capture was possible when SD-2460 was built, so these two are
+captured fixtures edited by hand to the console's documented shapes
+(console.remitso `origin/remitso`, `TransactionQuoteResource` and
+`GeneratedQuoteResource`). Nothing was added that those resources do not send.
+
+| Fixture | Made from | What changed by hand |
+| ------- | --------- | -------------------- |
+| `transaction-repeat` | `transaction-quote-with-recipient` | What Repeat Transaction answers. Repeat returns the saved-quote resource, the shape this capture already has, and it carries none of Get Quote's fields (no `require_payout_company_selection`, `payout_companies` or `alerts`). Only two values changed: `id` became `a2af2460-0000-4aad-a509-000000000001`, since Repeat makes a new quote, and `pending_documents` became `[]`, so the wizard opens on Confirm. It is on the corridor of `transaction-detail` and `quote-send-100`, from the same capture, at the same `local_amount` "100.00" and partner TerraPay. Its recipient is the capture's, Grace Hopper, whose id differs from the one on `transaction-detail` (Repeat attaches the transfer's own `recipient_id`). It has no `delivery_time`, which the console now adds to every saved quote and the app does not read |
+| `quote-send-100-partner-required` | `quote-send-100` | Get Quote on a corridor that asks the customer to choose the payout partner. `require_payout_company_selection` became `true`, and `payout_companies` gained a second entry, `Test Partner` (`TEST_PARTNER`, id `a2af2460-0000-4376-8e1c-000000000002`), with only the `id`, `code` and `title` a partner has. No captured corridor asks for a choice |
+
+The specs lay their variants over these inline, each saying why: Repeat on
+another partner, a recipient deleted since (`recipient: null`, as Repeat
+answers then), a partner list without TerraPay, Send Money to Recipient's
+answer as `transaction-repeat` with another `id` and `payout_company`, and
+`transaction-detail` with `transaction-repeat` at 1,250.50 with a 5.00 fee,
+where the raw amount, its renderings and the total part (only the values of
+the amount, fee, sub-total and total fields changed, as
+`SharedExamples::quote()` adds them up). The same pair is also laid over at
+1,813.20 for the recipient to receive, with `amount_type` receive on the
+quote: no Repeat for a receive amount has been captured, so capture one too.
+`tests/fixtures-contract.spec.js` fails if a saved quote gains a field only
+Get Quote sends, or a partner gains a field beyond those three. Re-capture
+both on a staging console with a corridor that requires a partner, and delete
+this section.
+
 ## Sanitisation
 
 Captures are scrubbed before they land here:

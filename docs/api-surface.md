@@ -85,8 +85,8 @@ reach the API.
 
 | Method | Path                                | Notes                                    |
 | ------ | ----------------------------------- | ---------------------------------------- |
-| GET    | `/client/v1/quote`                  | live re-quote; params `amount_type`, `amount`, `payment_*_id`, `payout_*_id` |
-| POST   | `/client/v1/quote`                  | persists the quote → id for the wizard   |
+| GET    | `/client/v1/quote`                  | live re-quote; params `amount_type`, `amount`, `payment_*_id`, `payout_*_id`, `payout_company_id` |
+| POST   | `/client/v1/quote`                  | persists the quote → id for the wizard; takes `payout_company_id` |
 | GET    | `/client/v1/quote/{id}`             | → `TransactionQuote`                     |
 | POST   | `/client/v1/quote/recipient/{id}`   | `recipient_id`                           |
 | POST   | `/client/v1/quote/confirm/{id}`     | `purpose_id`, `payment_method_id`, `payment_data`, `third_party_declaration_accepted` |
@@ -94,6 +94,37 @@ reach the API.
 `GET /quote` failure modes the Calculator handles explicitly: `422` with
 `errors.amount` / `errors.send_amount` (attributed to the send or receive field
 by `amountType`), and `503` with a `message` (rates unavailable).
+
+**Payout partner (SD-2460).** Only `GET /quote` says whether the corridor asks
+the customer to choose who pays out: `require_payout_company_selection` and
+`payout_companies` (id, code, title, best rate first). No saved quote carries
+either. Where it is true and there is more than one partner,
+`PayoutPartnerOptions` shows them and the choice is sent as `payout_company_id`
+on the next `GET /quote`, `POST /quote` or `POST /recipient/send-money/{id}`. A
+single partner is not shown: the quote already has them. The console keeps a
+chosen partner only while it can pay the amount (SD-1753), so the screen always
+shows the answer's `payout_company`, never the one pressed.
+
+`pricingRefusal()` in `quote_utils` reads a refused pricing POST (Repeat, Save
+Quote, Send Money to Recipient): `412 compliance_review_pending` stops, a
+`422` on `send_amount` or `amount` belongs beside the amount, and a `422` on
+`payment_country_id`, `payment_currency_id`, `payout_country_id`,
+`payout_currency_id` or `payout_method_id` means the corridor is no longer
+offered. A `422` on `payout_company_id` is not one of those: only that partner
+is no longer offered, and the quote stays as it was.
+
+Two answers from a partner re-price on Send again mean something else. From
+Send Money to Recipient, a `422` "Invalid recipient." on those corridor fields
+means the recipient is now paid on another channel, and a `404` means they have
+been deleted; either way the quote is saved through `POST /quote` without them.
+A `422` on `send_amount` means the amount cannot go through that partner, either
+past their rates or, for an amount to receive, over the customer's sending limit
+at their rate. The quote stays as it was.
+
+An amount outside a payment channel's own limits is not refused, even on a
+POST: the limit is priced in its place, with `amount_type` `send`. A `GET
+/quote` says so in its alerts and a saved quote says nothing, so Send again
+compares `amount_type` and `amount` with what it asked for.
 
 `POST /quote/confirm/{id}` is the flow-control endpoint — see the `412` `type`
 table in `CLAUDE.md`.
@@ -109,7 +140,7 @@ table in `CLAUDE.md`.
 | POST   | `/client/v1/recipient/edit/{id}`              |                             |
 | DELETE | `/client/v1/recipient/{id}`                   |                             |
 | GET    | `/client/v1/recipient/name-lookup/{channelId}` | resolves account → name    |
-| POST   | `/client/v1/recipient/send-money/{id}`        | quote scoped to a recipient |
+| POST   | `/client/v1/recipient/send-money/{id}`        | quote scoped to a recipient; takes `payout_company_id`, keeps the recipient |
 
 ## Payout configuration — `payout_channel_utils`
 
@@ -132,6 +163,7 @@ table in `CLAUDE.md`.
 | POST   | `/client/v1/transaction/payment/{id}`           | retry / re-init payment; Pay again after a cancel |
 | POST   | `/client/v1/transaction/payment/{id}/cancel`    | Cancel payment (SD-1418); `{id}` is the transfer |
 | POST   | `/client/v1/transaction/payment-sent/{paymentId}` | "I've made payment"    |
+| POST   | `/client/v1/transaction/repeat/{id}`            | Send again (SD-2460): `amount_type` send with the transfer's raw `local_amount`, or receive with its raw `payout_amount`, or the amount typed for either; → a saved quote, for another amount (as `amount_type` send) where a payment channel's limits do not allow the one asked for, at today's rate with the transfer's recipient, or `recipient: null` if deleted since. Names no partner |
 | GET    | `/client/v1/transaction/payment/currencies`     |                          |
 | POST   | `/client/v1/transaction/statement`              | statement request        |
 

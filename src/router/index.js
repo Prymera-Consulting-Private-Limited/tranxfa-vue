@@ -292,6 +292,17 @@ const router = createRouter({
         description: '',
       },
     }, {
+      // SD-2460. A page rather than a dialog: a 412 more_authentication_required
+      // on Repeat sends the customer to MFA and back to this same url.
+      path: '/transaction/:transactionId/send-again',
+      name: 'sendAgain',
+      props: route => ({ id: route.params.transactionId }),
+      component: () => import('@/views/Transaction/SendAgainView.vue'),
+      meta: {
+        titleKey: 'routes.sendAgain',
+        description: '',
+      },
+    }, {
       path: '/recipients',
       name: 'recipients',
       component: () => import('@/views/Recipient/IndexView.vue'),
