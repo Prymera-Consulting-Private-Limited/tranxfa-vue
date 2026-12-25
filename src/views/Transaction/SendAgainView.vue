@@ -24,10 +24,11 @@ import router from "@/router/index.js";
  * today, then on into the usual transfer wizard.
  *
  * Repeat Transaction makes the new quote. It is priced as a POST, so it
- * refuses what it cannot honour (SD-1752), and it names no payout partner.
- * Whether the corridor asks the customer to choose one is said only by Get
- * Quote, so that is asked once Repeat has answered; where it does, the old
- * transfer's partner is chosen again while it is still offered.
+ * refuses a corridor it cannot honour (SD-1752), though not every amount: see
+ * pricedAnotherAmount(). It names no payout partner. Whether the corridor asks
+ * the customer to choose one is said only by Get Quote, so that is asked once
+ * Repeat has answered; where it does, the old transfer's partner is chosen
+ * again while it is still offered.
  */
 const {t} = useI18n();
 
@@ -77,7 +78,8 @@ const amountTypes = computed(() => [
 ]);
 
 /**
- * What Repeat was asked to price, {amountType, amount}.
+ * What the customer asked for, {amountType, amount}: priced by Repeat, then
+ * again with each partner they try.
  */
 const askedAmount = ref(null);
 
@@ -137,9 +139,15 @@ const fieldAmount = computed(() => (amount.value === null || amount.value === un
  * prices that limit instead and calls it an amount to send, even on a POST
  * (TransactionQuote.php 688-721). Only a Get Quote says so, in its alerts, so
  * the customer would otherwise find another figure with no reason given.
+ *
+ * @param {TransactionQuote} priced
+ * @returns {boolean}
  */
-const quotedAnotherAmount = computed(() => !!quote.value && !!askedAmount.value
-    && (quote.value.amountType !== askedAmount.value.amountType || Number(quote.value.amount) !== Number(askedAmount.value.amount)));
+function pricedAnotherAmount(priced) {
+  return priced.amountType !== askedAmount.value.amountType || Number(priced.amount) !== Number(askedAmount.value.amount);
+}
+
+const quotedAnotherAmount = computed(() => !!quote.value && pricedAnotherAmount(quote.value));
 
 const previousPartnerGone = computed(() => {
   const previous = transaction.value?.payoutCompany;
@@ -239,9 +247,11 @@ function repriceRefused(error, partner, pressed) {
     case PricingRefusal.AMOUNT:
       // A named partner whose rates stop short of the amount is refused
       // before the console would put another in its place (TransactionQuote.php
-      // 513-516). It is the same news as that replacement, so the picker says
-      // it the same way, never with "Amount is too big.", which reads as the
-      // amount refused: the quote on screen, with a partner that can pay, stands.
+      // 513-516). So is one whose rate takes an amount to receive over the
+      // customer's own sending limit. Nothing but the words tells the two
+      // apart, so the picker says what is true of both, never "Amount is too
+      // big.", which reads as the amount refused: the quote on screen, with a
+      // partner that can pay, stands.
       requestedPartner.value = partner;
       askedPartner.value = partner;
       return;
@@ -289,7 +299,9 @@ async function partnersFor(repeated) {
 }
 
 /**
- * The same transfer priced with another payout partner.
+ * The same transfer priced with another payout partner, for the amount the
+ * customer asked for. Not the amount on the quote in hand: that can be a
+ * channel's limit another partner's rate ran into, which this one may not.
  *
  * Send Money to Recipient keeps the recipient and takes payout_company_id;
  * a quote whose recipient has since been deleted has none to keep, so it is
@@ -310,8 +322,8 @@ async function partnersFor(repeated) {
  */
 async function reprice(base, partner) {
   const asked = {
-    amountType: base.amountType,
-    amount: base.amount,
+    amountType: askedAmount.value.amountType,
+    amount: askedAmount.value.amount,
     paymentCountry: base.paymentCountry,
     paymentCurrency: base.paymentCurrency,
     payoutCountry: base.payoutCountry,
@@ -343,7 +355,9 @@ async function reprice(base, partner) {
 /**
  * Repeat picks the best-rate partner, not the one the transfer used. Where
  * the customer chooses, the one they chose last (here, or on the earlier
- * transfer) is chosen again while it is still offered.
+ * transfer) is chosen again while it is still offered. They did not press it
+ * for this quote, so it does not cost them the amount they asked for: where
+ * only Repeat's partner prices that amount, Repeat's quote stays.
  *
  * @param {TransactionQuote} repeated
  * @returns {Promise<TransactionQuote>}
@@ -357,7 +371,7 @@ async function withChosenPartner(repeated) {
     const repriced = await reprice(repeated, wanted);
     askedPartner.value = wanted;
 
-    return repriced;
+    return pricedAnotherAmount(repriced) && !pricedAnotherAmount(repeated) ? repeated : repriced;
   } catch (error) {
     repriceRefused(error, wanted, false);
     return repeated;
@@ -503,13 +517,15 @@ function continueToTransfer() {
                 v-bind:options="[]"
                 v-bind:disableSelection="true"
                 v-bind:amount="fieldAmount"
+                v-bind:readonly="isRepeating"
                 inputId="send-again-amount"
                 v-bind:errors="amountErrors"
                 v-on:update:amount="amountChanged"
               />
             </div>
-            <p v-if="setsReceive" class="mt-3 text-xs/5 text-gray-500">{{ $t('transfer.sendAgain.lastTimeRecipientReceived', {recipient: transaction.recipient?.wholeName, amount: transaction.foreignAmountCurrencyPrefixed}) }}</p>
-            <p v-else class="mt-3 text-xs/5 text-gray-500">{{ $t('transfer.sendAgain.lastTimeYouSent', {amount: transaction.localAmountCurrencyPrefixed}) }}</p>
+            <!-- Never that it was sent or received: this page opens on an
+                 unpaid or cancelled transfer too. -->
+            <p class="mt-3 text-xs/5 text-gray-500">{{ $t('transfer.sendAgain.earlierTransferWasFor', {amount: setsReceive ? transaction.foreignAmountCurrencyPrefixed : transaction.localAmountCurrencyPrefixed}) }}</p>
             <button type="submit" :disabled="isRepeating" class="mt-6 flex w-full cursor-pointer items-center justify-center gap-x-2 rounded-xl bg-brand-700 px-3.5 py-2.5 text-sm/6 font-semibold text-white shadow-xs transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-75">
               <template v-if="isRepeating"><Spinner class="-ml-0.5 size-5" aria-hidden="true" />{{ $t('transfer.sendAgain.gettingTodaysQuote') }}</template>
               <template v-else>{{ $t('transfer.sendAgain.seeTodaysQuote') }}<ArrowRightIcon class="-mr-0.5 size-5" aria-hidden="true" /></template>

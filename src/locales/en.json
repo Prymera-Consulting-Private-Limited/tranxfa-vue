@@ -205,8 +205,7 @@
       "whatTheyReceive": "What they receive",
       "youSend": "You send",
       "recipientReceives": "{recipient} receives",
-      "lastTimeYouSent": "Last time you sent {amount}.",
-      "lastTimeRecipientReceived": "Last time {recipient} received {amount}.",
+      "earlierTransferWasFor": "Your earlier transfer was for {amount}.",
       "seeTodaysQuote": "See today's quote",
       "gettingTodaysQuote": "Getting today's quote...",
       "enterAnAmount": "Enter an amount greater than zero.",
@@ -228,7 +227,7 @@
       "weCouldNotGetAQuote": "We couldn't get today's quote. Nothing has been sent. Please try again."
     },
     "payoutPartner": {
-      "cannotPayThisAmount": "{requested} can't pay out this amount, so {partner} will.",
+      "amountCannotGoThrough":"This amount can't go through {requested}, so {partner} will pay it out.",
       "weCouldNotChangePartner": "We couldn't change the payout partner. Your quote is as it was. Please try again."
     }
   },

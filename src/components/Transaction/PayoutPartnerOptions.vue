@@ -44,7 +44,10 @@ const props = defineProps({
    * (it put another in its place, or refused it the amount) can say so
    * instead of the picker appearing to ignore the press. Only a partner the
    * console answered for: a request that failed decided nothing, and the line
-   * would tell the customer a partner cannot pay when nobody said so.
+   * would rule a partner out when nobody had.
+   *
+   * The line does not say the partner is at fault. For an amount to receive it
+   * can be the customer's own sending limit, reached at that partner's rate.
    *
    * @type {Company|null}
    */
@@ -107,6 +110,6 @@ function choose(partner) {
       </RadioGroupOption>
     </RadioGroup>
     <!-- White of its own: the calculator draws its timeline behind this. -->
-    <p v-if="replaced" role="status" class="bg-white pt-2 text-xs/5 text-gray-500">{{ $t('transfer.payoutPartner.cannotPayThisAmount', {requested: replaced.title, partner: modelValue.title}) }}</p>
+    <p v-if="replaced" role="status" class="bg-white pt-2 text-xs/5 text-gray-500">{{ $t('transfer.payoutPartner.amountCannotGoThrough',{requested: replaced.title, partner: modelValue.title}) }}</p>
   </div>
 </template>

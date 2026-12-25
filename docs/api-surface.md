@@ -107,14 +107,24 @@ shows the answer's `payout_company`, never the one pressed.
 
 `pricingRefusal()` in `quote_utils` reads a refused pricing POST (Repeat, Save
 Quote, Send Money to Recipient): `412 compliance_review_pending` stops, a
-`422` on `send_amount` or `amount` belongs beside the amount, a `422` on any
-`payment_*_id` / `payout_*_id` means the corridor is no longer offered. Two
-answers from a partner re-price on Send again mean something else. From Send
-Money to Recipient, a `422` "Invalid recipient." on `payout_*_id` means the
-recipient is now paid on another channel, and a `404` means they have been
-deleted; either way the quote is saved through `POST /quote` without them. A
-`422` on `send_amount` means that partner cannot pay the amount, and the quote
-stays as it was.
+`422` on `send_amount` or `amount` belongs beside the amount, and a `422` on
+`payment_country_id`, `payment_currency_id`, `payout_country_id`,
+`payout_currency_id` or `payout_method_id` means the corridor is no longer
+offered. A `422` on `payout_company_id` is not one of those: only that partner
+is no longer offered, and the quote stays as it was.
+
+Two answers from a partner re-price on Send again mean something else. From
+Send Money to Recipient, a `422` "Invalid recipient." on those corridor fields
+means the recipient is now paid on another channel, and a `404` means they have
+been deleted; either way the quote is saved through `POST /quote` without them.
+A `422` on `send_amount` means the amount cannot go through that partner, either
+past their rates or, for an amount to receive, over the customer's sending limit
+at their rate. The quote stays as it was.
+
+An amount outside a payment channel's own limits is not refused, even on a
+POST: the limit is priced in its place, with `amount_type` `send`. A `GET
+/quote` says so in its alerts and a saved quote says nothing, so Send again
+compares `amount_type` and `amount` with what it asked for.
 
 `POST /quote/confirm/{id}` is the flow-control endpoint — see the `412` `type`
 table in `CLAUDE.md`.

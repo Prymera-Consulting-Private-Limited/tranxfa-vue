@@ -77,7 +77,7 @@ describe('the payout partner picker', () => {
     it('says so when the choice came back replaced', () => {
         const wrapper = mountPicker({modelValue: company(TERRAPAY), requested: company(TEST_PARTNER)});
 
-        expect(wrapper.text()).toContain("Test Partner can't pay out this amount, so TerraPay will.");
+        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
     });
 
     // The pressed partner keeps the focus, so a selected look that follows
@@ -154,8 +154,14 @@ describe('the picker in the calculator', () => {
         vi.useRealTimers();
     });
 
-    it('is not shown where the corridor does not ask', async () => {
-        quoteApi({base: () => fixture('quote-send-100')});
+    // The console lists every partner on the corridor whether it asks or not,
+    // so only the flag tells the two apart. The captured quote-send-100 lists
+    // a single one, which would be hidden anyway.
+    it.each([
+        ['with its one partner', () => fixture('quote-send-100')],
+        ['though it lists several partners', () => ({...partnerRequired(), require_payout_company_selection: false})],
+    ])('is not shown where the corridor does not ask, %s', async (_, base) => {
+        quoteApi({base});
         const wrapper = await mountCalculator();
 
         expect(wrapper.find('[role="radiogroup"]').exists()).toBe(false);
@@ -222,7 +228,7 @@ describe('the picker in the calculator', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("Test Partner can't pay out this amount, so TerraPay will.");
+        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
     });
 
     // The console keeps a chosen partner while it can pay the amount, so the
@@ -253,7 +259,7 @@ describe('the picker in the calculator', () => {
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
         expect(wrapper.text()).toContain('The amount field must be a number.');
-        expect(wrapper.text()).not.toContain("can't pay out this amount");
+        expect(wrapper.text()).not.toContain("This amount can't go through");
 
         wrapper.getComponent({name: 'MoneyInput'}).vm.$emit('update:amount', 50);
         await vi.advanceTimersByTimeAsync(300);

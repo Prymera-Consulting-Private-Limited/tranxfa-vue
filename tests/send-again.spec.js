@@ -203,7 +203,7 @@ async function changeAmount(wrapper) {
 }
 
 // The picker's line for a partner the console did not price.
-const CANNOT_PAY = "can't pay out this amount";
+const NOT_THROUGH = "This amount can't go through";
 
 beforeEach(() => {
     vi.clearAllMocks();
@@ -320,11 +320,14 @@ describe('Send again: the amount', () => {
         expect(amountErrors(wrapper)).toEqual([en.transfer.sendAgain.enterAnAmount]);
     });
 
-    it('says what was sent last time, in the API\'s own rendering', async () => {
+    // Send again is offered on every transfer, so the line cannot say the
+    // money was sent: this one was never paid, or was cancelled.
+    it('says what the earlier transfer was for, in the API\'s own rendering and never that it was sent', async () => {
         api();
         const wrapper = await mountSendAgain();
 
-        expect(wrapper.text()).toContain('Last time you sent AUD 100.00.');
+        expect(wrapper.text()).toContain('Your earlier transfer was for AUD 100.00.');
+        expect(wrapper.text()).not.toMatch(/you sent|received/i);
     });
 });
 
@@ -354,8 +357,8 @@ describe('Send again: sending an amount, or having the recipient receive one', (
         expect(wrapper.get('#send-again-amount').element.value).toBe('1,813.20');
         expect(amountField(wrapper).props('currency').code).toBe(transfer().payout_currency.code);
         expect(amountField(wrapper).props('country').id).toBe(transfer().payout_country.id);
-        expect(wrapper.text()).toContain('Last time Grace Hopper received FJD 1,813.20.');
-        expect(wrapper.text()).not.toContain('Last time you sent');
+        expect(wrapper.text()).toContain('Your earlier transfer was for FJD 1,813.20.');
+        expect(wrapper.text()).not.toMatch(/you sent|received/i);
         await getTodaysQuote(wrapper);
 
         expect(repeatCalls()).toHaveLength(1);
@@ -463,10 +466,13 @@ describe('Send again: sending an amount, or having the recipient receive one', (
         expect(wrapper.get('#send-again-amount').element.value).toBe('500.00');
     });
 
-    it('takes no change of side while the quote is being priced', async () => {
+    // A figure typed then would be on screen and not in the quote. Read-only
+    // rather than disabled, so a customer who pressed Enter keeps the focus.
+    it('takes no change of side and no typing while the quote is being priced', async () => {
         api();
         axios.post.mockImplementation(() => new Promise(() => {}));
         const wrapper = await mountSendAgain();
+        expect(wrapper.get('#send-again-amount').attributes('readonly')).toBeUndefined();
         await getTodaysQuote(wrapper);
         expect(repeatCalls()).toHaveLength(1);
 
@@ -474,6 +480,17 @@ describe('Send again: sending an amount, or having the recipient receive one', (
 
         expect(checkedAmountType(wrapper)).toBe(en.transfer.sendAgain.whatYouSend);
         expect(wrapper.get('#send-again-amount').element.value).toBe('100.00');
+        expect(wrapper.get('#send-again-amount').attributes('readonly')).toBeDefined();
+        expect(wrapper.get('#send-again-amount').attributes('disabled')).toBeUndefined();
+    });
+
+    it('can be typed in again once the quote was refused', async () => {
+        api({repeat: refusal(422, {message: LIMIT, errors: {send_amount: [LIMIT]}})});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(amountErrors(wrapper)).toEqual([LIMIT]);
+        expect(wrapper.get('#send-again-amount').attributes('readonly')).toBeUndefined();
     });
 });
 
@@ -518,6 +535,111 @@ describe('Send again: a quote for another amount than the one asked for', () => 
 
         expect(wrapper.text()).toContain(en.transfer.sendAgain.todaysRate);
         expect(wrapper.text()).not.toContain("We can't send that amount");
+    });
+
+    // The amount, not the total: 1,255.50 with the fee on top.
+    it('names the amount the quote is for, without the fee', async () => {
+        api({repeat: repeatedApart()});
+        const wrapper = await mountSendAgain();
+        await type(wrapper, '5000');
+        await getTodaysQuote(wrapper);
+
+        expect(wrapper.text()).toContain("We can't send that amount, so this quote is for AUD 1,250.50 instead.");
+    });
+
+    /**
+     * A limit is on the amount to send, so for an amount to receive one
+     * partner's rate can run into it where another's does not.
+     * `limited` answers for a partner whose rate does: the limit, to send.
+     */
+    describe('from one payout partner and not from another', () => {
+        const INSTEAD = "We can't send that amount, so this quote is for AUD 1,000.00 instead.";
+        const limited = (partner) => repricedWith(partner, repeatedApart({
+            amount: '1000.00',
+            local_amount: '1000.00',
+            local_amount_formatted: '1,000.00',
+            local_amount_currency_prefixed: 'AUD 1,000.00',
+        }));
+        const asPriced = (partner) => repricedWith(partner, repeatedToReceive());
+        const RECEIVE = {amount_type: 'receive', amount: '1813.20'};
+
+        /** Asks for 1,813.20 to be received, priced by Repeat with one partner. */
+        async function mountReceiving({repeat, sendMoney}) {
+            api({
+                detail: receivedApart(),
+                repeat,
+                quote: fixture('quote-send-100-partner-required'),
+                sendMoney: (body) => sendMoney(body.payout_company_id === TERRAPAY.id ? TERRAPAY : TEST_PARTNER),
+            });
+            const wrapper = await mountSendAgain();
+            await chooseReceive(wrapper);
+            await getTodaysQuote(wrapper);
+
+            return wrapper;
+        }
+
+        const pressPartner = async (wrapper, partner) => {
+            await radioFor(wrapper, partner).trigger('click');
+            await flushPromises();
+        };
+
+        it('says so for the partner pressed, and prices the next one for the amount asked for', async () => {
+            const wrapper = await mountReceiving({
+                repeat: repeatedToReceive(),
+                sendMoney: (partner) => (partner === TEST_PARTNER ? limited(partner) : asPriced(partner)),
+            });
+            expect(wrapper.text()).not.toContain("We can't send that amount");
+
+            await pressPartner(wrapper, TEST_PARTNER);
+            expect(checkedPartner(wrapper)).toBe('Test Partner');
+            expect(wrapper.text()).toContain(INSTEAD);
+
+            await pressPartner(wrapper, TERRAPAY);
+            expect(sendMoneyCalls()).toHaveLength(2);
+            expect(sendMoneyCalls()[1][1]).toMatchObject({...RECEIVE, payout_company_id: TERRAPAY.id});
+            expect(checkedPartner(wrapper)).toBe('TerraPay');
+            expect(wrapper.text()).not.toContain("We can't send that amount");
+        });
+
+        // Repeat priced it with Test Partner, and the old transfer's TerraPay,
+        // which nobody pressed, would only price the limit.
+        it('keeps Repeat\'s quote when only the old partner, chosen again, runs into the limit', async () => {
+            const wrapper = await mountReceiving({
+                repeat: {...repeatedToReceive(), payout_company: TEST_PARTNER},
+                sendMoney: limited,
+            });
+
+            expect(sendMoneyCalls()).toHaveLength(1);
+            expect(checkedPartner(wrapper)).toBe('Test Partner');
+            expect(wrapper.text()).not.toContain("We can't send that amount");
+            expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
+            await continueButton(wrapper).trigger('click');
+            expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
+        });
+
+        it('takes the old partner\'s quote when only Repeat\'s partner ran into the limit', async () => {
+            const wrapper = await mountReceiving({
+                repeat: {...limited(TEST_PARTNER), id: repeated().id},
+                sendMoney: asPriced,
+            });
+
+            expect(sendMoneyCalls()[0][1]).toMatchObject({...RECEIVE, payout_company_id: TERRAPAY.id});
+            expect(checkedPartner(wrapper)).toBe('TerraPay');
+            expect(wrapper.text()).not.toContain("We can't send that amount");
+        });
+
+        it('still says so with the old partner chosen again when both run into it', async () => {
+            const wrapper = await mountReceiving({
+                repeat: {...limited(TEST_PARTNER), id: repeated().id},
+                sendMoney: limited,
+            });
+
+            expect(checkedPartner(wrapper)).toBe('TerraPay');
+            expect(wrapper.text()).toContain(INSTEAD);
+            await pressPartner(wrapper, TEST_PARTNER);
+            expect(sendMoneyCalls()[1][1]).toMatchObject({...RECEIVE, payout_company_id: TEST_PARTNER.id});
+            expect(wrapper.text()).toContain(INSTEAD);
+        });
     });
 });
 
@@ -603,8 +725,14 @@ describe('Send again: the payout partner', () => {
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
     }
 
-    it('shows no picker where the corridor does not ask, and prices nothing again', async () => {
-        api({repeat: {...repeated(), payout_company: TEST_PARTNER}});
+    // The console lists the corridor's partners whether it asks or not, so
+    // only the flag tells the two apart. The captured quote-send-100 lists a
+    // single one, which would be hidden anyway.
+    it.each([
+        ['with its one partner', () => fixture('quote-send-100')],
+        ['though it lists several partners', () => ({...fixture('quote-send-100-partner-required'), require_payout_company_selection: false})],
+    ])('shows no picker where the corridor does not ask, %s, and prices nothing again', async (_, quote) => {
+        api({quote: quote(), repeat: {...repeated(), payout_company: TEST_PARTNER}});
         const wrapper = await mountSendAgain();
         await getTodaysQuote(wrapper);
 
@@ -640,7 +768,7 @@ describe('Send again: the payout partner', () => {
         expect(body.amount).toBe('1250.50');
         expect(body.amount_type).toBe('send');
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).not.toContain(CANNOT_PAY);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
 
         await continueButton(wrapper).trigger('click');
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repricedWith(TERRAPAY).id}});
@@ -659,25 +787,31 @@ describe('Send again: the payout partner', () => {
 
         expect(sendMoneyCalls()[0][1].payout_company_id).toBe(TERRAPAY.id);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).toContain("TerraPay can't pay out this amount, so Test Partner will.");
+        expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
     });
 
     // A named partner whose rates stop short of the amount is refused before
     // the console would replace it (TransactionQuote.php 513-516): the same
     // news as a replacement, so the same line, and never "Amount is too big.",
-    // which reads as the amount refused. Repeat's quote is good as it is.
-    it('says the old partner, chosen again, cannot pay this amount when the console refuses it the amount', async () => {
+    // which reads as the amount refused. Repeat's quote is good as it is. The
+    // customer's own sending limit, reached at that partner's rate, comes back
+    // on the same field, so the line cannot blame the partner for it.
+    it.each([
+        ['its rates stop short of the amount', TOO_BIG],
+        ['its rate takes the amount over the customer\'s sending limit', LIMIT],
+    ])('says the amount cannot go through the old partner, chosen again, when %s', async (_, words) => {
         api({
             quote: fixture('quote-send-100-partner-required'),
             repeat: {...repeated(), payout_company: TEST_PARTNER},
-            sendMoney: () => refusal(422, {message: TOO_BIG, errors: {send_amount: [TOO_BIG]}}),
+            sendMoney: () => refusal(422, {message: words, errors: {send_amount: [words]}}),
         });
         const wrapper = await mountSendAgain();
         await getTodaysQuote(wrapper);
 
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).toContain("TerraPay can't pay out this amount, so Test Partner will.");
-        expect(wrapper.text()).not.toContain(TOO_BIG);
+        expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
+        expect(wrapper.text()).not.toContain("TerraPay can't");
+        expect(wrapper.text()).not.toContain(words);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         await continueButton(wrapper).trigger('click');
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
@@ -701,7 +835,7 @@ describe('Send again: the payout partner', () => {
 
         expect(sendMoneyCalls()).toHaveLength(1);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).not.toContain(CANNOT_PAY);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         await continueButton(wrapper).trigger('click');
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
@@ -757,7 +891,7 @@ describe('Send again: the payout partner', () => {
         expect(body.amount).toBe('1250.50');
         expect(body.amount_type).toBe('send');
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).not.toContain(CANNOT_PAY);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
         expect(wrapper.text()).toContain(repeated().recipient.whole_name);
 
         await wrapper.findAll('button').find(b => b.text().includes(en.transfer.sendAgain.continue)).trigger('click');
@@ -775,13 +909,16 @@ describe('Send again: the payout partner', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("Test Partner can't pay out this amount, so TerraPay will.");
+        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
     });
 
     // Refused before the console would replace it: the same news, in the same
     // line, and the quote as it was.
-    it('says the chosen partner cannot pay this amount when the console refuses it the amount', async () => {
-        api({quote: fixture('quote-send-100-partner-required'), sendMoney: () => refusal(422, {message: TOO_BIG, errors: {send_amount: [TOO_BIG]}})});
+    it.each([
+        ['its rates stop short of the amount', TOO_BIG],
+        ['its rate takes the amount over the customer\'s sending limit', LIMIT],
+    ])('says the amount cannot go through the chosen partner when %s', async (_, words) => {
+        api({quote: fixture('quote-send-100-partner-required'), sendMoney: () => refusal(422, {message: words, errors: {send_amount: [words]}})});
         const wrapper = await mountSendAgain();
         await getTodaysQuote(wrapper);
 
@@ -789,8 +926,9 @@ describe('Send again: the payout partner', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("Test Partner can't pay out this amount, so TerraPay will.");
-        expect(wrapper.text()).not.toContain(TOO_BIG);
+        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
+        expect(wrapper.text()).not.toContain("Test Partner can't");
+        expect(wrapper.text()).not.toContain(words);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
         await continueButton(wrapper).trigger('click');
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
@@ -830,7 +968,7 @@ describe('Send again: the payout partner', () => {
 
         expect(sendMoneyCalls()).toHaveLength(2);
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).not.toContain(CANNOT_PAY);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
     });
 
     it('saves the quote with the partner at the raw amount, as Save Quote does, when the recipient has been deleted', async () => {
@@ -950,7 +1088,7 @@ describe('Send again: the payout partner', () => {
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
         expect(wrapper.get('[role="alert"]').text()).toBe(message);
-        expect(wrapper.text()).not.toContain(CANNOT_PAY);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
     });
 });
 

@@ -43,6 +43,12 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  // While the host prices the amount. Not disabled, which would take the focus
+  // from a customer who pressed Enter in the field.
+  readonly: {
+    type: Boolean,
+    default: false
+  },
   errors: {
     type: Array,
     default: () => []
@@ -211,6 +217,7 @@ defineExpose({
         autocomplete="off"
         enterkeyhint="done"
         :value="display"
+        :readonly="readonly"
         :placeholder="format(0)"
         :aria-invalid="errors.length > 0 ? 'true' : undefined"
         :aria-describedby="errors.length > 0 ? `${inputId}-error` : undefined"

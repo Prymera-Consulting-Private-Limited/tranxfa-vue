@@ -48,9 +48,13 @@ export function useTransactionUtils() {
      * Repeat Transaction (SD-2460): a new saved quote on a past transfer's
      * corridor, for its recipient, at today's rate. It answers in Save
      * Quote's shape, and like Save Quote it is priced as a POST, so it refuses
-     * an amount or a corridor it cannot honour rather than pricing another
-     * (SD-1752). It names no payout partner: the console picks the best-rate
-     * one that can pay.
+     * a corridor it cannot honour, and an amount over the customer's sending
+     * limit or past the rates on offer (SD-1752). It names no payout partner:
+     * the console picks the best-rate one that can pay.
+     *
+     * An amount outside a payment channel's own limits is not refused. The
+     * limit is priced in its place, as an amount to send, and nothing on the
+     * quote says so: compare amount_type and amount with what was asked for.
      *
      * The amount goes back as it was handed in. For a transfer sent again
      * unchanged that is the transfer's own local_amount string, never a
