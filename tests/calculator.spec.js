@@ -4,6 +4,8 @@ import {createPinia, setActivePinia} from "pinia";
 import axios from "axios";
 import {useCustomerStore} from "@/stores/customer.js";
 import Customer from "@/models/customer.js";
+import Recipient from "@/models/recipient.js";
+import en from "@/locales/en.json";
 import {fixture, fixtureError, fixtureResponse} from "./fixtures.js";
 
 vi.mock('axios', () => ({default: {get: vi.fn(), post: vi.fn()}}));
@@ -41,9 +43,9 @@ function loadCustomer() {
     return store;
 }
 
-async function mountCalculator(quoteFixture = 'quote-send-100') {
+async function mountCalculator(quoteFixture = 'quote-send-100', props = {}) {
     axios.get.mockResolvedValue(fixtureResponse(quoteFixture));
-    const wrapper = mount(Calculator, {global: {plugins: [pinia], stubs}});
+    const wrapper = mount(Calculator, {props, global: {plugins: [pinia], stubs}});
     await flushPromises();
 
     return wrapper;
@@ -380,5 +382,249 @@ describe('Calculator quote debounce', () => {
         await flushPromises();
 
         expect(axios.get).not.toHaveBeenCalled();
+    });
+});
+
+/**
+ * Enter pressed, or the button clicked, before the debounce has priced what was
+ * typed.
+ *
+ * The debounce once undid this without a test noticing: saving waited for the
+ * timer to be set rather than for the price, and started the transfer for the
+ * amount that was there before. So every test here types and submits inside the
+ * 300ms, and reads the amount out of the request that starts the transfer.
+ */
+describe('Calculator submitted while an amount is still being typed', () => {
+    beforeEach(() => {
+        vi.useFakeTimers();
+        vi.clearAllMocks();
+        // Reset, not only cleared: a held quote that one test never asked for
+        // would answer the next test's first request.
+        axios.get.mockReset();
+        loadCustomer();
+        axios.post.mockResolvedValue(fixtureResponse('quote-saved'));
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    /** Get Quote's answer to these params: the amount asked for, on the side asked for. */
+    function quoteFor(params) {
+        const data = fixture('quote-send-100');
+        data.amount_type = params.amount_type;
+        data.amount = String(params.amount);
+        data[params.amount_type === 'send' ? 'local_amount' : 'foreign_amount'] = params.amount;
+
+        return {status: 200, data};
+    }
+
+    const answerAsAsked = () => axios.get.mockImplementation(async (url, config) => quoteFor(config.params));
+
+    const refusal = (status, data) => Object.assign(new Error('refused'), {response: {status, data}});
+
+    /** A Get Quote that is out until the test settles it, and rejects on abort as axios does. */
+    function holdTheNextQuote() {
+        const held = {};
+        axios.get.mockImplementationOnce((url, config) => new Promise((resolve, reject) => {
+            config.signal.addEventListener('abort', () => reject(
+                Object.assign(new Error('canceled'), {name: 'CanceledError', code: 'ERR_CANCELED'}),
+            ));
+            held.answer = () => resolve(quoteFor(config.params));
+        }));
+
+        return held;
+    }
+
+    async function submit(wrapper) {
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+    }
+
+    const sendButton = (wrapper) => wrapper.get('button[type="submit"]');
+
+    it.each([
+        ['send', 'send-money-input', 250],
+        ['receive', 'receive-money-input', 900],
+    ])('starts the transfer for the amount just typed to %s', async (amountType, field, amount) => {
+        const wrapper = await mountCalculator();
+        axios.get.mockClear();
+        answerAsAsked();
+
+        await type(amountField(wrapper, field), String(amount));
+        await submit(wrapper);
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledWith('/client/v1/quote', expect.objectContaining({
+            amount_type: amountType, amount: String(amount),
+        }));
+        expect(router.push).toHaveBeenCalledWith(expect.objectContaining({name: 'transferWizard'}));
+
+        // The keystroke's own timer has nothing left to price.
+        await vi.advanceTimersByTimeAsync(300);
+        expect(axios.get).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts a transfer to a chosen recipient for the amount just typed', async () => {
+        const recipient = Recipient.getInstance(fixture('recipient-detail'));
+        const wrapper = await mountCalculator('quote-send-100', {recipient});
+        answerAsAsked();
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledWith(`/client/v1/recipient/send-money/${recipient.id}`, expect.objectContaining({
+            amount_type: 'send', amount: '250',
+        }));
+    });
+
+    it('waits for the price, and takes no more typing while it does', async () => {
+        const wrapper = await mountCalculator();
+        const quote = holdTheNextQuote();
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+
+        expect(axios.post, 'saved before the new price came back').not.toHaveBeenCalled();
+        expect(amountField(wrapper, 'send-money-input').element.readOnly).toBe(true);
+        expect(amountField(wrapper, 'receive-money-input').element.readOnly).toBe(true);
+
+        quote.answer();
+        await flushPromises();
+
+        expect(axios.post).toHaveBeenCalledWith('/client/v1/quote', expect.objectContaining({amount: '250'}));
+    });
+
+    it('stays on the calculator when the amount is refused, ready to be corrected', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValue(refusal(422, {errors: {amount: ['Too small.']}}));
+
+        await type(amountField(wrapper, 'send-money-input'), '1');
+        await submit(wrapper);
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(errorsOn(wrapper, 'send-money-input')).toEqual(['Too small.']);
+        expect(sendButton(wrapper).attributes('disabled')).toBeUndefined();
+        expect(amountField(wrapper, 'send-money-input').element.readOnly).toBe(false);
+    });
+
+    // A limit is a 200, priced in place of the amount asked for. The customer
+    // has not agreed to that figure until they press again with it on screen.
+    it('shows a limit before starting a transfer for it', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockResolvedValue(fixtureResponse('quote-alert-max-amount'));
+
+        await type(amountField(wrapper, 'send-money-input'), '99999');
+        await submit(wrapper);
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(errorsOn(wrapper, 'send-money-input')[0]).toMatch(/maximum/i);
+        expect(amountField(wrapper, 'send-money-input').element.value).toBe('15,000.00');
+
+        await submit(wrapper);
+
+        expect(axios.post).toHaveBeenCalledWith('/client/v1/quote', expect.objectContaining({amount: '15000.00'}));
+    });
+
+    it('starts nothing when the price cannot be had', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValue(refusal(503, {message: 'Rates are unavailable.'}));
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Rates are unavailable.');
+    });
+
+    it('starts nothing when the new price says transfers are off', async () => {
+        const wrapper = await mountCalculator();
+        const quote = {...fixture('quote-send-100'), transfer_disable_reason: 'Transfers are paused.'};
+        axios.get.mockResolvedValue({status: 200, data: quote});
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Transfers are paused.');
+    });
+
+    // The console also refuses the corridor, which has no field here to be
+    // shown beside. A press that does nothing and says nothing is a dead button.
+    it('says so when the refusal is about neither amount', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValue(refusal(422, {errors: {payout_method_id: ['Invalid payout method.']}}));
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(wrapper.text()).toContain('Invalid payout method.');
+        expect(sendButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    // The new currency's price overtakes the one the press was waiting for, and
+    // the customer has not seen it yet.
+    it('starts nothing when the currency is changed before the price is back', async () => {
+        const wrapper = await mountCalculator();
+        const {payment_country: country, payment_currency: currency} = fixture('quote-send-100');
+        holdTheNextQuote();
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+        answerAsAsked();
+        wrapper.getComponent({name: 'MoneyInput'}).vm.$emit('option:updated', {country, currency});
+        await flushPromises();
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(wrapper.text()).not.toContain(en.calculator.weCouldNotPrice);
+        expect(sendButton(wrapper).attributes('disabled')).toBeUndefined();
+    });
+
+    it('starts nothing when the customer leaves before the price is back', async () => {
+        const wrapper = await mountCalculator();
+        holdTheNextQuote();
+
+        await type(amountField(wrapper, 'send-money-input'), '250');
+        await submit(wrapper);
+        wrapper.unmount();
+        await flushPromises();
+
+        expect(axios.post).not.toHaveBeenCalled();
+        expect(router.push).not.toHaveBeenCalled();
+    });
+
+    // A refused amount stays in its field, still ahead of the quote, while the
+    // customer tries the other side instead.
+    it('goes by the side typed last when a refused amount is still in the other', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValue(refusal(422, {errors: {amount: ['Too small.']}}));
+        await typeAmount(wrapper, 'send-money-input', '1');
+        answerAsAsked();
+
+        await type(amountField(wrapper, 'receive-money-input'), '900');
+        await submit(wrapper);
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post).toHaveBeenCalledWith('/client/v1/quote', expect.objectContaining({
+            amount_type: 'receive', amount: '900',
+        }));
+    });
+
+    // Asked with no amount the console prices its own default, which nobody chose.
+    it('goes by the amount that is left when the side typed last was emptied again', async () => {
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValue(refusal(422, {errors: {amount: ['Too small.']}}));
+        await typeAmount(wrapper, 'send-money-input', '1');
+
+        const receive = amountField(wrapper, 'receive-money-input');
+        await type(receive, '9');
+        await receive.setValue('');
+        await submit(wrapper);
+
+        const params = axios.get.mock.calls.at(-1)[1].params;
+        expect([params.amount_type, params.amount]).toEqual(['send', 1]);
+        expect(axios.post).not.toHaveBeenCalled();
     });
 });
