@@ -284,6 +284,7 @@
     "pleaseReachOutToOur": "Please reach out to our customer support team for assistance or to understand the reason behind this restriction.",
     "kycVerification": "KYC verification",
     "kycVerificationIsRequired": "{link} is required before you can send money. This is a one-time process to ensure your account and transactions are secure.",
+    "enterAnAmount": "Enter an amount greater than zero.",
     "weCouldNotPrice": "We could not price this transfer just now. Please check your connection and try again.",
     "weCouldntStartYour": "We couldn't start your transfer. Nothing has been sent. Please try again.",
     "rateBeforeCouponCode": "Rate before coupon {code}",
