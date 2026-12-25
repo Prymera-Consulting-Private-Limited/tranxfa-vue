@@ -555,3 +555,31 @@ months and reached the brands' production branches.
 
 **Status:** open — adopted in the fix, `tests/calculator.spec.js`; to be
 confirmed on the next change of timing.
+
+---
+
+## PM-017 — A test read an earlier call as the new one
+
+**What happened:** a test in `calculator.spec.js` typed an amount, submitted
+the form and checked the last request for a price. The next commit let a submit
+end with a message and no request. The test then read the request that typing
+had made, found the amount it expected there, and passed. With the code it
+covers removed, it still passed. Repeating the deliberate breaks of the first
+commit on the finished code showed it, on 25 December 2026, before either
+commit was pushed.
+
+**Root cause:** `mock.calls.at(-1)` is the last call ever made, not the call the
+action under test made. The two were the same until the action could end without
+making one.
+
+**Cost or risk:** a guard that looks alive and guards nothing. The full suite
+was green, and only the repeated breaks told them apart.
+
+**SOP:**
+1. A test that checks what an action sent clears the mock just before the action
+   and asserts how many calls it made, then reads the call.
+2. When a branch gains a second commit in the same code, the deliberate breaks
+   of the first are run again on the result, not only the new ones.
+
+**Status:** open — adopted in `tests/calculator.spec.js`; to be confirmed on the
+next change with more than one commit.
