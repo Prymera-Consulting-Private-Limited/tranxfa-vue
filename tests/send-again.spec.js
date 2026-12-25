@@ -320,6 +320,18 @@ describe('Send again: the amount', () => {
         expect(amountErrors(wrapper)).toEqual([en.transfer.sendAgain.enterAnAmount]);
     });
 
+    it('takes the message away when the amount that was there is put back', async () => {
+        api();
+        const wrapper = await mountSendAgain();
+        await type(wrapper, '');
+        await getTodaysQuote(wrapper);
+        expect(amountErrors(wrapper)).toEqual([en.transfer.sendAgain.enterAnAmount]);
+
+        await type(wrapper, '100');
+
+        expect(amountErrors(wrapper)).toEqual([]);
+    });
+
     // Send again is offered on every transfer, so the line cannot say the
     // money was sent: this one was never paid, or was cancelled.
     it('says what the earlier transfer was for, in the API\'s own rendering and never that it was sent', async () => {

@@ -519,3 +519,67 @@ stops the spread but does not remove them.
 
 **Status:** open — adopted on 25 Dec 2026 for the eleven fixtures; to be
 confirmed on the next capture.
+
+---
+
+## PM-016 — A later change undid a fix, and no test noticed
+
+**What happened:** on 1 September 2026 `Calculator.vue` was fixed so that an
+amount typed just before Enter was priced before it was saved: `saveQuote()`
+awaited `sentAmountUpdated()`, which awaited the new quote. The fix came with
+no test. On 8 September the amount fields were given a 300ms debounce, so
+`sentAmountUpdated()` only started a timer. `saveQuote()` still awaited it, got
+an answer at once, and saved the quote for the previous amount. Typing 250 over
+100 and pressing Enter started a transfer for 100. It was found by reading on
+25 December, while another feature was built on the calculator.
+
+**Root cause:** the function kept its name, its `async` and its callers while
+what it waited for changed. `await` on a function that returns nothing is
+legal and silent, so the caller still read as correct. The debounce came with
+its own tests, about how many requests go out. The specs that did submit the
+form typed nothing first, so none of them met the changed path.
+
+**Cost or risk:** a customer could start a transfer for an amount they had
+already replaced. The next screen shows the amount, which is the only thing
+that stood between that and paying it. The code was on main for over three
+months and reached the brands' production branches.
+
+**SOP:**
+1. A bug fix ships with a test that fails without it. The test is run on the
+   old code first, and the pull request says it failed there.
+2. A change to when a function does its work (a debounce, a timer, a queue, a
+   request moved to the background) starts with a search for every caller that
+   awaits it. Each one is moved to the call that does the work.
+3. A function that only starts a timer is not `async`, so there is nothing for
+   a caller to wait on by mistake.
+
+**Status:** open — adopted in the fix, `tests/calculator.spec.js`; to be
+confirmed on the next change of timing.
+
+---
+
+## PM-017 — A test read an earlier call as the new one
+
+**What happened:** a test in `calculator.spec.js` typed an amount, submitted
+the form and checked the last request for a price. The next commit let a submit
+end with a message and no request. The test then read the request that typing
+had made, found the amount it expected there, and passed. With the code it
+covers removed, it still passed. Repeating the deliberate breaks of the first
+commit on the finished code showed it, on 25 December 2026, before either
+commit was pushed.
+
+**Root cause:** `mock.calls.at(-1)` is the last call ever made, not the call the
+action under test made. The two were the same until the action could end without
+making one.
+
+**Cost or risk:** a guard that looks alive and guards nothing. The full suite
+was green, and only the repeated breaks told them apart.
+
+**SOP:**
+1. A test that checks what an action sent clears the mock just before the action
+   and asserts how many calls it made, then reads the call.
+2. When a branch gains a second commit in the same code, the deliberate breaks
+   of the first are run again on the result, not only the new ones.
+
+**Status:** open — adopted in `tests/calculator.spec.js`; to be confirmed on the
+next change with more than one commit.

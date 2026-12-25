@@ -113,7 +113,11 @@ const QUOTE_DEBOUNCE_MS = 300;
  */
 let inFlightQuote = null;
 
-
+/**
+ * @returns {Promise<boolean>} whether the quote now on screen answers this
+ *   request. False when it was refused, failed or was overtaken by a newer one,
+ *   all of which leave another quote standing.
+ */
 async function getQuote() {
   inFlightQuote?.abort();
   const controller = new AbortController();
@@ -122,7 +126,7 @@ async function getQuote() {
   quoteErrors.payment = [];
   quoteErrors.payout = [];
   quoteFailureReason.value = '';
-  await quoteUtil.getQuote(query, {signal: controller.signal}).then(() => {
+  return quoteUtil.getQuote(query, {signal: controller.signal}).then(() => {
     query.amountType = quoteUtil.quote.data?.amountType;
     query.amount = quoteUtil.quote.data?.amount;
     query.paymentCountry = quoteUtil.quote.data?.paymentCountry;
@@ -142,11 +146,12 @@ async function getQuote() {
       quoteErrors.payment = [];
       quoteErrors.payout.push(quoteUtil.quote.data.alerts.payout_amount);
     }
+    return true;
   }).catch((e) => {
     // An abort is this component superseding itself, not a failure. Surfacing it
     // would flash an error for a quote nobody is waiting on any more.
     if (axios.isCancel?.(e) || e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') {
-      return;
+      return false;
     }
     // Optional chaining because a request that never got a response has no
     // `response` at all. Reading through it threw inside this catch, and now
@@ -172,6 +177,10 @@ async function getQuote() {
         for (const error of errors.payout_amount) {
           quoteErrors.payout.push(error);
         }
+      } else if (isSavingQuote.value) {
+        // Refused for the corridor, which has no field here to show it beside.
+        // The customer pressed Send money, so the press has to be answered.
+        saveFailure.value = failureMessage(e, t('calculator.weCouldntStartYour'));
       }
     } else if (e.response?.status === 503) {
       quoteFailureReason.value = e.response.data.message;
@@ -181,6 +190,7 @@ async function getQuote() {
       quoteFailureReason.value = t('calculator.weCouldNotPrice');
       console.error(e);
     }
+    return false;
   }).finally(() => {
     // A superseded request must not clear the spinner - the newer one that
     // replaced it is still running.
@@ -195,21 +205,25 @@ async function getQuote() {
 const debouncedGetQuote = debounce(getQuote, QUOTE_DEBOUNCE_MS);
 
 /**
- * Typing an amount. Debounced, and deliberately without touching
+ * Typing an amount. Debounced, and deliberately without raising
  * isFetchingQuote here.
  *
- * Setting it on the keystroke looks like the right thing - it would stop the
- * calculator showing the previous total beside a newly typed figure for the
- * length of the debounce. But that flag drives `v-if="! isFetchingQuote"` on
- * the MoneyInput itself, so raising it early unmounts the field the customer is
- * typing into and replaces it with the shimmer. They lose the caret mid-number.
+ * That flag disables Send money, and a browser ignores Enter while the button
+ * is disabled: type an amount, press Enter, and nothing would happen. The total
+ * beside a newly typed figure is stale for the length of the debounce instead,
+ * and saveQuote prices the new one before it saves anything.
  *
- * A 300ms stale total is the smaller problem, so the loading state stays where
- * it was: raised by getQuote when the request actually goes out.
+ * The request still out is for an amount that has just been typed over, so it
+ * is abandoned now. Left until the next one starts, its reply has the whole
+ * debounce to land in, and is written over what the customer has typed.
+ *
+ * Not async, so nobody awaits it for a price. It only starts the timer, and
+ * saveQuote once saved the previous amount by waiting on it.
  */
-async function sentAmountUpdated(amount) {
+function sentAmountUpdated(amount) {
   query.amountType = AmountType.SEND;
   query.amount = amount;
+  inFlightQuote?.abort();
   debouncedGetQuote();
 }
 
@@ -220,9 +234,10 @@ async function sourceUpdated(option) {
   await getQuote();
 }
 
-async function receiveAmountUpdated(amount) {
+function receiveAmountUpdated(amount) {
   query.amountType = AmountType.RECEIVE;
   query.amount = amount;
+  inFlightQuote?.abort();
   debouncedGetQuote();
 }
 
@@ -284,25 +299,69 @@ onUnmounted(() => {
   inFlightQuote = null;
 })
 
+/**
+ * The side whose field needs an amount before anything can be sent, null when
+ * neither does.
+ *
+ * Emptying a field asks for no price, so the quote behind it is still for the
+ * figure that was there, and saving that starts a transfer for an amount the
+ * customer has deleted. The side the amount is typed on also has to be more
+ * than zero. The other side only has to be there, and not even that while a
+ * new amount is waiting for its price: the reply fills it in.
+ */
+function getSideWithoutAmount(isAmountPending) {
+  const isReceiving = query.amountType === AmountType.RECEIVE;
+  const [typedField, otherField] = isReceiving
+      ? [receiveMoneyInput.value, sendMoneyInput.value]
+      : [sendMoneyInput.value, receiveMoneyInput.value];
+
+  if (typedField && ! (typedField.currentAmount() > 0)) {
+    return isReceiving ? AmountType.RECEIVE : AmountType.SEND;
+  }
+  if (otherField && ! isAmountPending && otherField.currentAmount() === null) {
+    return isReceiving ? AmountType.SEND : AmountType.RECEIVE;
+  }
+  return null;
+}
+
 async function saveQuote() {
-  isSavingQuote.value = true;
   saveFailure.value = null;
 
-  // An amount typed without leaving the field has not refreshed the quote yet
-  // (blur never fires on Enter-key submission) — re-quote it before saving.
+  // The quote on screen is still for the amount before this one when the
+  // customer submits inside the debounce, so price what the field says first.
   const pendingSendAmount = sendMoneyInput.value?.pendingAmount() ?? null;
   const pendingReceiveAmount = receiveMoneyInput.value?.pendingAmount() ?? null;
-  let requoted = false;
-  if (pendingSendAmount !== null) {
-    await sentAmountUpdated(pendingSendAmount);
-    requoted = true;
-  } else if (pendingReceiveAmount !== null) {
-    await receiveAmountUpdated(pendingReceiveAmount);
-    requoted = true;
+  const isAmountPending = pendingSendAmount !== null || pendingReceiveAmount !== null;
+  if (isAmountPending) {
+    // Both are pending when a refused amount is still in one field and the
+    // customer has typed in the other. query already holds the side typed last.
+    if (pendingReceiveAmount === null) {
+      query.amountType = AmountType.SEND;
+    } else if (pendingSendAmount === null) {
+      query.amountType = AmountType.RECEIVE;
+    }
+    query.amount = query.amountType === AmountType.RECEIVE ? pendingReceiveAmount : pendingSendAmount;
   }
-  if (requoted && (quoteErrors.payment.length > 0 || quoteErrors.payout.length > 0 || quoteFailureReason.value || quoteUtil.quote.data?.transferDisableReason)) {
-    isSavingQuote.value = false;
+
+  const sideWithoutAmount = getSideWithoutAmount(isAmountPending);
+  if (sideWithoutAmount !== null) {
+    // A keystroke still waiting to be priced would take the message away again.
+    debouncedGetQuote.cancel();
+    const errors = [t('calculator.enterAnAmount')];
+    quoteErrors.payment = sideWithoutAmount === AmountType.SEND ? errors : [];
+    quoteErrors.payout = sideWithoutAmount === AmountType.RECEIVE ? errors : [];
     return;
+  }
+
+  isSavingQuote.value = true;
+  if (isAmountPending) {
+    debouncedGetQuote.cancel();
+
+    const isPriced = await getQuote();
+    if (! isPriced || quoteErrors.payment.length > 0 || quoteErrors.payout.length > 0 || quoteUtil.quote.data?.transferDisableReason) {
+      isSavingQuote.value = false;
+      return;
+    }
   }
 
   if (props.recipient) {
@@ -364,6 +423,7 @@ async function saveQuote() {
                           v-bind:options="quoteUtil.quote.data.sources"
                           v-bind:amount="quoteUtil.quote.data.localAmount"
                           v-bind:inputId="`send-money-input`"
+                          v-bind:readonly="isSavingQuote"
                           v-bind:errors="quoteErrors.payment"
                           v-on:update:amount="sentAmountUpdated"
                           v-on:option:updated="sourceUpdated"
@@ -446,6 +506,7 @@ async function saveQuote() {
                           v-bind:amount="quoteUtil.quote.data.foreignAmount"
                           v-bind:disableSelection="!!recipient"
                           v-bind:inputId="`receive-money-input`"
+                          v-bind:readonly="isSavingQuote"
                           v-bind:errors="quoteErrors.payout"
                           v-on:update:amount="receiveAmountUpdated"
                           v-on:option:updated="targetUpdated"
