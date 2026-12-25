@@ -583,3 +583,35 @@ was green, and only the repeated breaks told them apart.
 
 **Status:** open — adopted in `tests/calculator.spec.js`; to be confirmed on the
 next change with more than one commit.
+
+---
+
+## PM-018 — Brand names went into main's commit messages and PR text
+
+**What happened:** the ledger pull request for SD-2391 (#438) named brands in
+its commit message and its description on main. On 25 December 2026 the ledger
+commit and pull request for the calculator ports were written the same way.
+`docs/deployments.csv` may name brand branches; the commit and the pull request
+around it may not. The second was caught when a check on the push stopped it,
+and rewritten before anything left the machine. The first is on main.
+
+**Root cause:** `tests/white-label.spec.js` reads the files in the tree. A
+commit message and a pull request description are not files in the tree, so
+nothing reads them. Ledger work names a brand on every line, and the text
+written around it drifted into doing the same.
+
+**Cost or risk:** a commit on main reaches every brand branch with the next
+catch-up, and its message tells anyone who reads that brand's history who else
+runs on this code. That is what the white-label rule exists to prevent.
+
+**SOP:**
+1. A commit message or pull request description for main is written to a file
+   first. Before `git commit -F` or `gh pr create --body-file`, the `BRANDS`
+   patterns from `tests/white-label.spec.js` are run over that file with
+   `grep -iE`, and it goes out only when nothing matches.
+2. Where the text has to say where something happened, it says "one staging
+   site" or "one brand's production", as the code comments do, and leaves the
+   name to the ledger line.
+
+**Status:** open — adopted for the calculator ledger pull request; to be
+confirmed on the next ledger pull request.
