@@ -126,6 +126,32 @@ describe('the field is not overwritten while the customer types', () => {
         expect(field(wrapper).element.value).toBe('15,000.00');
     });
 
+    // Emptying the field is the middle of typing another amount: filled in
+    // again, the next digit would land on the end of the parent's figure.
+    it('leaves an emptied field empty until the customer has left it', async () => {
+        const wrapper = mountInput(100);
+        await type(wrapper, '2');
+        await field(wrapper).setValue('');
+
+        await wrapper.setProps({amount: 2});
+        expect(field(wrapper).element.value).toBe('');
+
+        await field(wrapper).trigger('blur');
+        await wrapper.setProps({amount: 300});
+        expect(field(wrapper).element.value).toBe('300.00');
+    });
+
+    // Whoever refused the empty field is told that it has an amount again.
+    it('reports an amount put back after the field was emptied, though it is the same one', async () => {
+        const wrapper = mountInput(100);
+        await field(wrapper).trigger('focus');
+        await field(wrapper).setValue('');
+        expect(wrapper.emitted('update:amount')).toBeUndefined();
+
+        await field(wrapper).setValue('100');
+        expect(wrapper.emitted('update:amount')).toEqual([[100]]);
+    });
+
     it('shows the parent amount when nobody is typing', async () => {
         const wrapper = mountInput(100);
         await wrapper.setProps({amount: 2500});
@@ -143,6 +169,16 @@ describe('pendingAmount', () => {
         expect(wrapper.vm.pendingAmount()).toBeNull();
     });
 
+    // Taken for typing, the figure on one side would be priced in place of the
+    // one the customer typed, or emptied, on the other.
+    it.each([
+        ['as text', '100.00', aud],
+        ['with more decimals than the field shows', 100.004, aud],
+        ['with decimals its currency does not have', 100.4, jpy],
+    ])('is null for a parent amount that comes %s, when nobody has typed', async (_, amount, currency) => {
+        expect(mountInput(amount, currency).vm.pendingAmount()).toBeNull();
+    });
+
     it('reports the typed value while it has not reached the parent yet', async () => {
         const wrapper = mountInput(100);
         await type(wrapper, '250');
@@ -158,6 +194,17 @@ describe('pendingAmount', () => {
         await wrapper.setProps({amount: 250});
 
         expect(wrapper.vm.pendingAmount()).toBeNull();
+    });
+});
+
+describe('readonly', () => {
+    it('is off unless asked for, and never disables the field, which would lose the focus', async () => {
+        const wrapper = mountInput(100);
+        expect(field(wrapper).attributes('readonly')).toBeUndefined();
+
+        await wrapper.setProps({readonly: true});
+        expect(field(wrapper).attributes('readonly')).toBeDefined();
+        expect(field(wrapper).attributes('disabled')).toBeUndefined();
     });
 });
 
