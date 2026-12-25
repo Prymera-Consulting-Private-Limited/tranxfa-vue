@@ -113,7 +113,11 @@ const QUOTE_DEBOUNCE_MS = 300;
  */
 let inFlightQuote = null;
 
-
+/**
+ * @returns {Promise<boolean>} whether the quote now on screen answers this
+ *   request. False when it was refused, failed or was overtaken by a newer one,
+ *   all of which leave another quote standing.
+ */
 async function getQuote() {
   inFlightQuote?.abort();
   const controller = new AbortController();
@@ -122,7 +126,7 @@ async function getQuote() {
   quoteErrors.payment = [];
   quoteErrors.payout = [];
   quoteFailureReason.value = '';
-  await quoteUtil.getQuote(query, {signal: controller.signal}).then(() => {
+  return quoteUtil.getQuote(query, {signal: controller.signal}).then(() => {
     query.amountType = quoteUtil.quote.data?.amountType;
     query.amount = quoteUtil.quote.data?.amount;
     query.paymentCountry = quoteUtil.quote.data?.paymentCountry;
@@ -142,11 +146,12 @@ async function getQuote() {
       quoteErrors.payment = [];
       quoteErrors.payout.push(quoteUtil.quote.data.alerts.payout_amount);
     }
+    return true;
   }).catch((e) => {
     // An abort is this component superseding itself, not a failure. Surfacing it
     // would flash an error for a quote nobody is waiting on any more.
     if (axios.isCancel?.(e) || e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') {
-      return;
+      return false;
     }
     // Optional chaining because a request that never got a response has no
     // `response` at all. Reading through it threw inside this catch, and now
@@ -172,6 +177,10 @@ async function getQuote() {
         for (const error of errors.payout_amount) {
           quoteErrors.payout.push(error);
         }
+      } else if (isSavingQuote.value) {
+        // Refused for the corridor, which has no field here to show it beside.
+        // The customer pressed Send money, so the press has to be answered.
+        saveFailure.value = failureMessage(e, t('calculator.weCouldntStartYour'));
       }
     } else if (e.response?.status === 503) {
       quoteFailureReason.value = e.response.data.message;
@@ -181,6 +190,7 @@ async function getQuote() {
       quoteFailureReason.value = t('calculator.weCouldNotPrice');
       console.error(e);
     }
+    return false;
   }).finally(() => {
     // A superseded request must not clear the spinner - the newer one that
     // replaced it is still running.
@@ -206,8 +216,11 @@ const debouncedGetQuote = debounce(getQuote, QUOTE_DEBOUNCE_MS);
  *
  * A 300ms stale total is the smaller problem, so the loading state stays where
  * it was: raised by getQuote when the request actually goes out.
+ *
+ * Not async, so nobody awaits it for a price. It only starts the timer, and
+ * saveQuote once saved the previous amount by waiting on it.
  */
-async function sentAmountUpdated(amount) {
+function sentAmountUpdated(amount) {
   query.amountType = AmountType.SEND;
   query.amount = amount;
   debouncedGetQuote();
@@ -220,7 +233,7 @@ async function sourceUpdated(option) {
   await getQuote();
 }
 
-async function receiveAmountUpdated(amount) {
+function receiveAmountUpdated(amount) {
   query.amountType = AmountType.RECEIVE;
   query.amount = amount;
   debouncedGetQuote();
@@ -288,21 +301,26 @@ async function saveQuote() {
   isSavingQuote.value = true;
   saveFailure.value = null;
 
-  // An amount typed without leaving the field has not refreshed the quote yet
-  // (blur never fires on Enter-key submission) — re-quote it before saving.
+  // The quote on screen is still for the amount before this one when the
+  // customer submits inside the debounce, so price what the field says first.
   const pendingSendAmount = sendMoneyInput.value?.pendingAmount() ?? null;
   const pendingReceiveAmount = receiveMoneyInput.value?.pendingAmount() ?? null;
-  let requoted = false;
-  if (pendingSendAmount !== null) {
-    await sentAmountUpdated(pendingSendAmount);
-    requoted = true;
-  } else if (pendingReceiveAmount !== null) {
-    await receiveAmountUpdated(pendingReceiveAmount);
-    requoted = true;
-  }
-  if (requoted && (quoteErrors.payment.length > 0 || quoteErrors.payout.length > 0 || quoteFailureReason.value || quoteUtil.quote.data?.transferDisableReason)) {
-    isSavingQuote.value = false;
-    return;
+  if (pendingSendAmount !== null || pendingReceiveAmount !== null) {
+    // Both are pending when a refused amount is still in one field and the
+    // customer has typed in the other. query already holds the side typed last.
+    if (pendingReceiveAmount === null) {
+      query.amountType = AmountType.SEND;
+    } else if (pendingSendAmount === null) {
+      query.amountType = AmountType.RECEIVE;
+    }
+    query.amount = query.amountType === AmountType.RECEIVE ? pendingReceiveAmount : pendingSendAmount;
+    debouncedGetQuote.cancel();
+
+    const isPriced = await getQuote();
+    if (! isPriced || quoteErrors.payment.length > 0 || quoteErrors.payout.length > 0 || quoteUtil.quote.data?.transferDisableReason) {
+      isSavingQuote.value = false;
+      return;
+    }
   }
 
   if (props.recipient) {
@@ -364,6 +382,7 @@ async function saveQuote() {
                           v-bind:options="quoteUtil.quote.data.sources"
                           v-bind:amount="quoteUtil.quote.data.localAmount"
                           v-bind:inputId="`send-money-input`"
+                          v-bind:readonly="isSavingQuote"
                           v-bind:errors="quoteErrors.payment"
                           v-on:update:amount="sentAmountUpdated"
                           v-on:option:updated="sourceUpdated"
@@ -446,6 +465,7 @@ async function saveQuote() {
                           v-bind:amount="quoteUtil.quote.data.foreignAmount"
                           v-bind:disableSelection="!!recipient"
                           v-bind:inputId="`receive-money-input`"
+                          v-bind:readonly="isSavingQuote"
                           v-bind:errors="quoteErrors.payout"
                           v-on:update:amount="receiveAmountUpdated"
                           v-on:option:updated="targetUpdated"
