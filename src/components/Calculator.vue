@@ -241,17 +241,17 @@ async function getQuote() {
 const debouncedGetQuote = debounce(getQuote, QUOTE_DEBOUNCE_MS);
 
 /**
- * Typing an amount. Debounced, and deliberately without touching
+ * Typing an amount. Debounced, and deliberately without raising
  * isFetchingQuote here.
  *
- * Setting it on the keystroke looks like the right thing - it would stop the
- * calculator showing the previous total beside a newly typed figure for the
- * length of the debounce. But that flag drives `v-if="! isFetchingQuote"` on
- * the MoneyInput itself, so raising it early unmounts the field the customer is
- * typing into and replaces it with the shimmer. They lose the caret mid-number.
+ * That flag disables Send money, and a browser ignores Enter while the button
+ * is disabled: type an amount, press Enter, and nothing would happen. The total
+ * beside a newly typed figure is stale for the length of the debounce instead,
+ * and saveQuote prices the new one before it saves anything.
  *
- * A 300ms stale total is the smaller problem, so the loading state stays where
- * it was: raised by getQuote when the request actually goes out.
+ * The request still out is for an amount that has just been typed over, so it
+ * is abandoned now. Left until the next one starts, its reply has the whole
+ * debounce to land in, and is written over what the customer has typed.
  *
  * Not async, so nobody awaits it for a price. It only starts the timer, and
  * saveQuote once saved the previous amount by waiting on it.
@@ -259,6 +259,7 @@ const debouncedGetQuote = debounce(getQuote, QUOTE_DEBOUNCE_MS);
 function sentAmountUpdated(amount) {
   query.amountType = AmountType.SEND;
   query.amount = amount;
+  inFlightQuote?.abort();
   debouncedGetQuote();
 }
 
@@ -272,6 +273,7 @@ async function sourceUpdated(option) {
 function receiveAmountUpdated(amount) {
   query.amountType = AmountType.RECEIVE;
   query.amount = amount;
+  inFlightQuote?.abort();
   debouncedGetQuote();
 }
 
@@ -302,15 +304,40 @@ onUnmounted(() => {
   inFlightQuote = null;
 })
 
+/**
+ * The side whose field needs an amount before anything can be sent, null when
+ * neither does.
+ *
+ * Emptying a field asks for no price, so the quote behind it is still for the
+ * figure that was there, and saving that starts a transfer for an amount the
+ * customer has deleted. The side the amount is typed on also has to be more
+ * than zero. The other side only has to be there, and not even that while a
+ * new amount is waiting for its price: the reply fills it in.
+ */
+function getSideWithoutAmount(isAmountPending) {
+  const isReceiving = query.amountType === AmountType.RECEIVE;
+  const [typedField, otherField] = isReceiving
+      ? [receiveMoneyInput.value, sendMoneyInput.value]
+      : [sendMoneyInput.value, receiveMoneyInput.value];
+
+  if (typedField && ! (typedField.currentAmount() > 0)) {
+    return isReceiving ? AmountType.RECEIVE : AmountType.SEND;
+  }
+  if (otherField && ! isAmountPending && otherField.currentAmount() === null) {
+    return isReceiving ? AmountType.SEND : AmountType.RECEIVE;
+  }
+  return null;
+}
+
 async function saveQuote() {
-  isSavingQuote.value = true;
   saveFailure.value = null;
 
   // The quote on screen is still for the amount before this one when the
   // customer submits inside the debounce, so price what the field says first.
   const pendingSendAmount = sendMoneyInput.value?.pendingAmount() ?? null;
   const pendingReceiveAmount = receiveMoneyInput.value?.pendingAmount() ?? null;
-  if (pendingSendAmount !== null || pendingReceiveAmount !== null) {
+  const isAmountPending = pendingSendAmount !== null || pendingReceiveAmount !== null;
+  if (isAmountPending) {
     // Both are pending when a refused amount is still in one field and the
     // customer has typed in the other. query already holds the side typed last.
     if (pendingReceiveAmount === null) {
@@ -319,6 +346,20 @@ async function saveQuote() {
       query.amountType = AmountType.RECEIVE;
     }
     query.amount = query.amountType === AmountType.RECEIVE ? pendingReceiveAmount : pendingSendAmount;
+  }
+
+  const sideWithoutAmount = getSideWithoutAmount(isAmountPending);
+  if (sideWithoutAmount !== null) {
+    // A keystroke still waiting to be priced would take the message away again.
+    debouncedGetQuote.cancel();
+    const errors = [t('calculator.enterAnAmount')];
+    quoteErrors.payment = sideWithoutAmount === AmountType.SEND ? errors : [];
+    quoteErrors.payout = sideWithoutAmount === AmountType.RECEIVE ? errors : [];
+    return;
+  }
+
+  isSavingQuote.value = true;
+  if (isAmountPending) {
     debouncedGetQuote.cancel();
 
     const isPriced = await getQuote();
