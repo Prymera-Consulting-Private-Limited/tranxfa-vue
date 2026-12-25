@@ -127,10 +127,13 @@ const isFocused = ref(false);
 let lastEmitted = parse(display.value);
 
 // The parent's amount reaches the field only when the customer is not in the
-// middle of typing, or when it is genuinely a different number.
+// middle of typing, or when it is genuinely a different number. An emptied
+// field is the middle of typing: filled in again, the next digit would land on
+// the end of the parent's figure.
 watch(() => props.amount, (amount) => {
   const incoming = parse(String(amount ?? ''));
-  if (! isFocused.value || incoming !== parse(display.value)) {
+  const current = parse(display.value);
+  if (! isFocused.value || (current !== null && incoming !== current)) {
     display.value = format(amount);
     lastEmitted = incoming;
   }
@@ -148,7 +151,11 @@ function onInput(event) {
     event.target.value = next;
   }
   const value = parse(next);
-  if (value !== null && value !== lastEmitted) {
+  if (value === null) {
+    // The same amount typed back is news to a parent that refused the empty
+    // field.
+    lastEmitted = null;
+  } else if (value !== lastEmitted) {
     lastEmitted = value;
     emit('update:amount', value);
   }
@@ -173,9 +180,11 @@ function onBlur() {
 // The typed value when it differs from the quoted amount - blur has not fired
 // yet (Enter-key submission never blurs). Read from `display` rather than the
 // DOM directly: onInput already keeps it sanitised and in step with the field.
+// The quoted amount is read the way the field shows it, so one that comes as
+// text or with more decimals is not taken for something the customer typed.
 function pendingAmount() {
   const value = parse(display.value);
-  if (value === null || value === props.amount) {
+  if (value === null || value === parse(String(props.amount ?? ''))) {
     return null;
   }
   return value;
