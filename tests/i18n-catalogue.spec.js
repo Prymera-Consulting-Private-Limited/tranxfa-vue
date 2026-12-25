@@ -110,6 +110,10 @@ const MIGRATED = [
   'src/views/SettingsView.vue',
   'src/views/Transaction/IndexView.vue',
   'src/views/Transaction/ItemView.vue',
+  // SD-2460: Send again, and the payout partner picker it shares with the
+  // calculator.
+  'src/components/Transaction/PayoutPartnerOptions.vue',
+  'src/views/Transaction/SendAgainView.vue',
   // slice 6, wallet, the payment adapters and travel
   'src/components/Payment/Apaylo.vue',
   'src/components/Payment/CancelTransferPayment.vue',

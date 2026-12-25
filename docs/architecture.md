@@ -156,7 +156,8 @@ machine additionally keeps `quote` in context, updated via `SET_CONTEXT`.
 ```
 Dashboard
   └─ Calculator.vue
-       GET  /client/v1/quote            (re-quotes on every input change)
+       GET  /client/v1/quote            (re-quotes on every input change, and
+                                         on a payout partner choice)
        POST /client/v1/quote            → Quote id
        └─ route: /transfer/:quoteId
             GET /client/v1/quote/{id}   → TransactionQuote
@@ -174,6 +175,20 @@ Dashboard
                                   PaymentView → provider component
                                   └─ /payment/cb/:transactionId (redirect
                                      providers) → /transaction/:id
+
+A transfer's row or page → Send again
+  └─ route: /transaction/:transactionId/send-again   SendAgainView.vue
+       GET  /client/v1/transaction/{id}        the amount: local_amount to
+                                               send, payout_amount to receive
+       POST /client/v1/transaction/repeat/{id} → a saved quote, today's rate
+       GET  /client/v1/quote                   only: does the corridor ask
+                                               for a payout partner, and is
+                                               there more than one?
+       POST /client/v1/recipient/send-money/{recipientId}  with
+            payout_company_id, when a partner is chosen; POST /quote
+            instead when the quote has no recipient, or send-money
+            refuses theirs (deleted, or now paid another way)
+       └─ route: /transfer/:quoteId            the wizard above
 ```
 
 The wizard is unusual in that **the server decides the next step**. The client

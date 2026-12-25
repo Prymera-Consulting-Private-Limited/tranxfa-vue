@@ -28,6 +28,7 @@ const ROUTES = {
     '/payment/cb/:transactionId': 'paymentCallback',
     '/transactions': 'transactions',
     '/transaction/:transactionId': 'viewTransaction',
+    '/transaction/:transactionId/send-again': 'sendAgain',
     '/recipients': 'recipients',
     '/recipient/:id': 'viewRecipient',
     '/account-verification': 'accountVerification',

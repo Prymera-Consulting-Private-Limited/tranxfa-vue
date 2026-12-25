@@ -13,8 +13,9 @@ import {
   PlusIcon,
   TruckIcon,
   UserIcon, XMarkIcon, DivideIcon, BanknotesIcon, ExclamationTriangleIcon,
-    PercentBadgeIcon, InformationCircleIcon
+    PercentBadgeIcon, InformationCircleIcon, BuildingLibraryIcon
 } from "@heroicons/vue/20/solid/index.js";
+import PayoutPartnerOptions from "@/components/Transaction/PayoutPartnerOptions.vue";
 import {
   Listbox,
   ListboxButton,
@@ -129,7 +130,10 @@ async function getQuote() {
     query.payoutCountry = quoteUtil.quote.data?.payoutCountry;
     query.payoutCurrency = quoteUtil.quote.data?.payoutCurrency;
     query.payoutMethod = quoteUtil.quote.data?.payoutMethod;
-    query.payoutCompany = quoteUtil.quote.data?.payoutCompany;
+    // A partner the customer chose is asked for again on every re-quote, so
+    // it comes back as soon as the amount is one it can pay (SD-1753).
+    query.payoutCompany = requestedPayoutCompany.value ?? quoteUtil.quote.data?.payoutCompany;
+    answeredPayoutCompany.value = requestedPayoutCompany.value;
     if (quoteUtil.quote.data.alerts?.send_amount) {
       quoteErrors.payment.push(quoteUtil.quote.data.alerts.send_amount);
       quoteErrors.payout = [];
@@ -233,6 +237,37 @@ const selectedPayoutMethod = computed({
   get: () => quoteUtil.quote.data?.payoutMethod,
   set: (value) => {
     query.payoutMethod = value;
+    debouncedGetQuote.cancel();
+    getQuote();
+  }
+})
+
+/**
+ * The payout partner the customer chose in the picker, null until they do.
+ *
+ * Kept apart from the quote's own partner because the two can differ: the
+ * console replaces a chosen partner that cannot pay the amount (SD-1753), and
+ * the picker says so rather than appearing to ignore the press.
+ */
+const requestedPayoutCompany = ref(null);
+
+/**
+ * The same partner once a quote has come back for them. A re-quote that was
+ * refused leaves the last good quote on screen and says nothing about who can
+ * pay it out, so the picker must not either.
+ */
+const answeredPayoutCompany = ref(null);
+
+// Only Get Quote says whether the corridor asks the customer to choose. One
+// partner is no choice: the quote already has them, and is saved with them.
+const offersPayoutPartners = computed(() => quoteUtil.quote.data?.requirePayoutCompanySelection === true
+    && quoteUtil.quote.data?.payoutCompanies?.length > 1);
+
+const selectedPayoutCompany = computed({
+  get: () => quoteUtil.quote.data?.payoutCompany,
+  set: (value) => {
+    requestedPayoutCompany.value = value;
+    query.payoutCompany = value;
     debouncedGetQuote.cancel();
     getQuote();
   }
@@ -475,6 +510,33 @@ async function saveQuote() {
                       <MoneyInputShimmer v-else />
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </li>
+        <!-- SD-2460. Stays mounted while a re-quote is out, disabled, so the
+             list does not collapse on every keystroke. -->
+        <li v-if="offersPayoutPartners">
+          <div class="relative pb-4">
+            <span class="absolute top-4 left-4 -ml-px h-full w-[2px]" :class="[!isFetchingQuote ? 'bg-brand-700' : 'bg-gray-300']" aria-hidden="true" />
+            <div class="relative flex space-x-3">
+              <div class="flex flex-1 justify-between space-x-4 pt-1.5">
+                <div class="flex-1">
+                  <div class="flex items-center justify-start">
+                    <span :class="['flex size-8 items-center justify-center rounded-full ring-0', ! isFetchingQuote ? 'bg-brand-700' : 'bg-gray-300']">
+                      <BuildingLibraryIcon class="size-4 text-white"/>
+                    </span>
+                    <p :class="[! isFetchingQuote ? 'text-gray-800' : 'text-gray-300']" class="block text-sm/6 font-medium ml-2 tracking-wider">{{ $t('calculator.payoutPartner') }}</p>
+                  </div>
+                  <PayoutPartnerOptions
+                      v-model="selectedPayoutCompany"
+                      v-bind:partners="quoteUtil.quote.data.payoutCompanies"
+                      v-bind:requested="answeredPayoutCompany"
+                      v-bind:disabled="isFetchingQuote"
+                      v-bind:label="$t('calculator.payoutPartner')"
+                      class="mt-4"
+                  />
                 </div>
               </div>
             </div>

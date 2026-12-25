@@ -44,11 +44,34 @@ export function useTransactionUtils() {
         return axios.post(`/client/v1/transaction/payment-sent/${id}`);
     }
 
+    /**
+     * Repeat Transaction (SD-2460): a new saved quote on a past transfer's
+     * corridor, for its recipient, at today's rate. It answers in Save
+     * Quote's shape, and like Save Quote it is priced as a POST, so it refuses
+     * an amount or a corridor it cannot honour rather than pricing another
+     * (SD-1752). It names no payout partner: the console picks the best-rate
+     * one that can pay.
+     *
+     * The amount goes back as it was handed in. For a transfer sent again
+     * unchanged that is the transfer's own local_amount string, never a
+     * figure the browser has formatted or worked out.
+     *
+     * @param {string} transactionId the past transfer's id
+     * @param {{amount_type: string, amount: (string|number)}} body
+     */
+    const repeat = async (transactionId, {amount_type, amount}) => {
+        return axios.post(`/client/v1/transaction/repeat/${transactionId}`, {
+            amount_type,
+            amount,
+        });
+    }
+
     return {
         get,
         retryPayment,
         cancelPayment,
         getTransaction,
         iHaveMadePayment,
+        repeat,
     }
 }

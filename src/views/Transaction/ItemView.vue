@@ -9,7 +9,8 @@ import {
   CreditCardIcon,
   PlusCircleIcon,
   CalculatorIcon,
-  ArrowUpTrayIcon
+  ArrowUpTrayIcon,
+  ArrowPathIcon
 } from '@heroicons/vue/24/outline'
 import moment from "moment";
 import TransactionStateIcon from "@/enums/transaction_state_icon.js";
@@ -376,7 +377,9 @@ const onCancelRefused = async (message) => {
                   <dd class="text-sm/6 text-gray-900"><span class="font-semibold">{{ $t('transfer.wizard.paymentMethod') }}</span><br />{{ transaction.data.payment.paymentAccount?.institution }}<br />{{ transaction.data.payment.paymentAccount?.accountNumber }}</dd>
                 </div>
               </dl>
-              <div class="mt-6 border-t border-gray-900/5 px-6 py-6 print:hidden">
+              <div class="mt-6 flex flex-col gap-y-4 border-t border-gray-900/5 px-6 py-6 print:hidden">
+                <!-- SD-2460, on every transfer whatever its state (SD-1630). -->
+                <router-link :to="{name: 'sendAgain', params: {transactionId: transaction.data.id}}" class="inline-flex min-h-11 items-center justify-center gap-x-2 rounded-xl bg-brand-700 px-4 text-sm/6 font-semibold text-white shadow-xs transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"><ArrowPathIcon class="size-5" aria-hidden="true" />{{ $t('account.sendAgain') }}</router-link>
                 <a href="javascript:window.print()" class="text-sm/6 font-semibold text-gray-900">{{ $t('account.printReceipt') }} <span aria-hidden="true">→</span></a>
               </div>
             </div>

@@ -175,6 +175,19 @@ function pendingAmount() {
   return value;
 }
 
+// What the field holds now, null when it holds no number. Clearing the field
+// sends nothing up, so the parent's amount is still the figure that was there
+// before; a form that refuses an empty amount has to ask the field itself.
+function currentAmount() {
+  return parse(display.value);
+}
+
+const field = ref(null);
+
+function focus() {
+  field.value?.focus();
+}
+
 function selectOption(option) {
   if (option.country.id !== props.country.id || option.currency.id !== props.currency.id) {
     emit('option:updated', option);
@@ -183,12 +196,15 @@ function selectOption(option) {
 
 defineExpose({
   pendingAmount,
+  currentAmount,
+  focus,
 });
 </script>
 <template>
   <div class="flex items-center rounded-md bg-white pl-3 outline-2 -outline-offset-1 outline-brand-700 has-[input:focus-within]:outline-2 has-[input:focus-within]:-outline-offset-2 has-[input:focus-within]:outline-brand-700">
     <div class="shrink-0 text-base text-gray-500 select-none sm:text-sm/6">{{ currency.iconUnicode }}</div>
     <input
+        ref="field"
         :id="inputId"
         type="text"
         inputmode="decimal"

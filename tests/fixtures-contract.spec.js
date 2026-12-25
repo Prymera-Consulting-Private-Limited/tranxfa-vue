@@ -130,6 +130,61 @@ describe('TransactionQuote mapper', () => {
         expect(quote.paymentMethods.length).toBeGreaterThan(0);
         expect(quote.pendingDocuments.map(d => d.code)).toContain('POI');
     });
+
+    it('maps what Repeat answers, in the saved quote\'s shape', () => {
+        const quote = TransactionQuote.getInstance(fixture('transaction-repeat'));
+
+        expect(quote.amountType).toBe('send');
+        expect(quote.amount).toBe('100.00');
+        expect(quote.recipient.wholeName).toBe('Grace Hopper');
+        expect(quote.payoutCompany.title).toBe('TerraPay');
+        expect(quote.totalAmountCurrencyPrefixed).toBe('AUD 100.00');
+        expect(quote.pendingDocuments).toEqual([]);
+    });
+});
+
+// SD-2460. Only Get Quote (the console's GeneratedQuoteResource) carries the
+// discovery fields: the partner picker's require_payout_company_selection and
+// payout_companies among them. Every saved quote - Save, Update, Set
+// Recipient, Send Money to Recipient and Repeat - is TransactionQuoteResource,
+// which has none of them. A fixture written by hand that gave a saved quote
+// the flag would let a spec pass against an answer the API never sends.
+//
+// What it cannot judge: a field the API does send, set to a value it never
+// would. That is for the README's note on each hand-written fixture.
+describe('fixtures keep each quote to its own shape', () => {
+    const GET_QUOTE_ONLY = ['require_payout_company_selection', 'payout_companies', 'alerts', 'sources', 'targets', 'payout_methods', 'exchange_rate_date', 'transfer_disable_reason'];
+    const SAVED_QUOTES = ['quote-saved', 'quote-saved-method-fees', 'quote-set-recipient', 'transaction-quote-no-recipient', 'transaction-quote-with-recipient', 'transaction-repeat'];
+
+    // Found by shape rather than by name, so a saved quote added later is
+    // read too: a saved quote is the one with recipients[] and payment_methods[].
+    const isSavedQuote = (payload) => !!payload && !Array.isArray(payload) && Array.isArray(payload.recipients) && Array.isArray(payload.payment_methods);
+    const savedQuotes = () => fixtureNames().filter(name => isSavedQuote(fixture(name)));
+
+    it('finds every saved quote, and the list names each one it finds', () => {
+        expect(savedQuotes().sort()).toEqual([...SAVED_QUOTES].sort());
+    });
+
+    it('gives no saved quote a field only Get Quote sends', () => {
+        const offenders = savedQuotes().flatMap(name => GET_QUOTE_ONLY
+            .filter(field => Object.hasOwn(fixture(name), field))
+            .map(field => `${name}: ${field}`));
+
+        expect(offenders).toEqual([]);
+    });
+
+    // CompanyResource is id, code and title: no rate, no limits.
+    it('gives every payout partner only an id, a code and a title', () => {
+        const offenders = fixtureNames().flatMap((name) => {
+            const payload = fixture(name);
+            const partners = [...(payload?.payout_companies ?? []), ...(payload?.payout_company ? [payload.payout_company] : [])];
+            return partners
+                .filter(partner => JSON.stringify(Object.keys(partner).sort()) !== JSON.stringify(['code', 'id', 'title']))
+                .map(partner => `${name}: ${Object.keys(partner).join(', ')}`);
+        });
+
+        expect(offenders).toEqual([]);
+    });
 });
 
 describe('PayoutChannel mapper', () => {

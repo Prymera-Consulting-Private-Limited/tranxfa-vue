@@ -94,11 +94,11 @@ const transactions = computed(() => {
                     <div class="inline-block min-w-full py-2 align-middle sm:px-6 lg:px-8">
                       <ul role="list" class="divide-y divide-gray-100">
                         <template v-for="(transaction, i) in transactions" :key="transaction.data.id">
-                          <router-link :class="{ 'rounded-t-lg': i === 0 }" as="li"
-                            :to="{ name: 'viewTransaction', params: { transactionId: transaction.data.id } }"
-                            class="flex justify-between gap-x-6 py-5 px-6 sm:px-8 cursor-pointer hover:bg-gray-50">
+                          <!-- The link to the transfer is ListItem's, stretched over this row. -->
+                          <li :class="{ 'rounded-t-lg': i === 0 }"
+                            class="relative flex justify-between gap-x-6 py-5 px-6 sm:px-8 hover:bg-gray-50">
                             <ListItem v-bind:niceTime="transaction.niceTime" v-bind:transaction="transaction.data" />
-                          </router-link>
+                          </li>
                         </template>
                       </ul>
                     </div>
