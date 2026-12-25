@@ -43,6 +43,12 @@ const props = defineProps({
     type: Boolean,
     default: false
   },
+  // While the host prices the amount. Not disabled, which would take the focus
+  // from a customer who pressed Enter in the field.
+  readonly: {
+    type: Boolean,
+    default: false
+  },
   errors: {
     type: Array,
     default: () => []
@@ -175,6 +181,13 @@ function pendingAmount() {
   return value;
 }
 
+// What the field holds now, null when it holds no number. Clearing the field
+// sends nothing up, so the parent's amount is still the figure that was there
+// before; a form that refuses an empty amount has to ask the field itself.
+function currentAmount() {
+  return parse(display.value);
+}
+
 function selectOption(option) {
   if (option.country.id !== props.country.id || option.currency.id !== props.currency.id) {
     emit('option:updated', option);
@@ -183,6 +196,7 @@ function selectOption(option) {
 
 defineExpose({
   pendingAmount,
+  currentAmount,
 });
 </script>
 <template>
@@ -195,6 +209,7 @@ defineExpose({
         autocomplete="off"
         enterkeyhint="done"
         :value="display"
+        :readonly="readonly"
         :placeholder="format(0)"
         :aria-invalid="errors.length > 0 ? 'true' : undefined"
         :aria-describedby="errors.length > 0 ? `${inputId}-error` : undefined"
