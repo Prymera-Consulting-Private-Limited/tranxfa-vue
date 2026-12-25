@@ -161,6 +161,17 @@ describe('pendingAmount', () => {
     });
 });
 
+describe('readonly', () => {
+    it('is off unless asked for, and never disables the field, which would lose the focus', async () => {
+        const wrapper = mountInput(100);
+        expect(field(wrapper).attributes('readonly')).toBeUndefined();
+
+        await wrapper.setProps({readonly: true});
+        expect(field(wrapper).attributes('readonly')).toBeDefined();
+        expect(field(wrapper).attributes('disabled')).toBeUndefined();
+    });
+});
+
 describe('the error message', () => {
     it('is tied to the field for assistive tech', async () => {
         const wrapper = mountInput(100);
