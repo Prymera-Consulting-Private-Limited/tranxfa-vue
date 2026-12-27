@@ -215,7 +215,7 @@
       "recipientNoLongerSaved": "{recipient} is no longer one of your recipients. You'll choose who receives this transfer next.",
       "recipientPaidAnotherWay": "{recipient} no longer receives money this way. You'll choose who receives this transfer next.",
       "payoutPartner": "Payout partner",
-      "previousPartnerGone": "{partner}, who paid out your earlier transfer, no longer pays out this way.",
+      "previousPartnerGone": "{partner}, the payout partner on your earlier transfer, no longer pays out this way.",
       "changeAmount": "Change amount",
       "continue": "Continue",
       "accountUnderReview": "We are reviewing your account before you can send money. Please try again later, or contact support if you need help sooner.",
@@ -227,7 +227,7 @@
       "weCouldNotGetAQuote": "We couldn't get today's quote. Nothing has been sent. Please try again."
     },
     "payoutPartner": {
-      "amountCannotGoThrough":"This amount can't go through {requested}, so {partner} will pay it out.",
+      "amountCannotGoThrough": "This amount can't go through {requested}, so your quote is with {partner}.",
       "weCouldNotChangePartner": "We couldn't change the payout partner. Your quote is as it was. Please try again."
     }
   },

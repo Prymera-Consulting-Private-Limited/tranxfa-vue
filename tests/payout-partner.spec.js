@@ -3,10 +3,12 @@ import {flushPromises, mount} from "@vue/test-utils";
 import {createPinia, setActivePinia} from "pinia";
 import axios from "axios";
 import en from "@/locales/en.json";
+import i18n from "@/i18n.js";
 import {useCustomerStore} from "@/stores/customer.js";
 import Customer from "@/models/customer.js";
 import Company from "@/models/company.js";
 import Quote from "@/models/quote.js";
+import Recipient from "@/models/recipient.js";
 import PayoutPartnerOptions from "@/components/Transaction/PayoutPartnerOptions.vue";
 import {fixture} from "./fixtures.js";
 
@@ -26,6 +28,33 @@ const {default: Calculator} = await import("@/components/Calculator.vue");
 const partnerRequired = () => fixture('quote-send-100-partner-required');
 const [TERRAPAY, TEST_PARTNER] = partnerRequired().payout_companies;
 
+// The name the calculator gives the group, read from the catalogue.
+const LABEL = en.calculator.payoutPartner;
+
+// The picker's line for a partner the console did not price, read from the
+// catalogue. Its words are pinned once, in send-again.spec.js, since Send
+// again opens on transfers never paid; the screens here follow them.
+const notThrough = (requested, partner) => i18n.global.t('transfer.payoutPartner.amountCannotGoThrough', {requested: requested.title, partner: partner.title});
+const NOT_THROUGH = en.transfer.payoutPartner.amountCannotGoThrough.split('{requested}')[0].trim();
+
+/**
+ * The picker's line, read from the line itself, not the page around it: the
+ * radios print every partner's name, so the page would hold both names
+ * whatever the line said. A sentence built from the catalogue follows a
+ * rewording that names neither partner, so the names are checked too.
+ *
+ * The line is about a quote, which is not a transfer until it is paid, so it
+ * says who the quote is with, never that anyone will pay the money out.
+ */
+function expectNotThrough(wrapper, requested, partner) {
+    const line = wrapper.findComponent(PayoutPartnerOptions).find('[role="status"]');
+
+    expect(line.text()).toBe(notThrough(requested, partner));
+    expect(line.text()).toContain(requested.title);
+    expect(line.text()).toContain(partner.title);
+    expect(line.text()).not.toMatch(/\b(will pay|pays? it out|paid)\b/i);
+}
+
 const company = (data) => Company.getInstance(data);
 const radios = (wrapper) => wrapper.findAll('[role="radio"]');
 const checkedPartner = (wrapper) => radios(wrapper).find(r => r.attributes('aria-checked') === 'true')?.text();
@@ -33,7 +62,7 @@ const radioFor = (wrapper, partner) => radios(wrapper).find(r => r.text() === pa
 
 describe('the payout partner picker', () => {
     const mountPicker = (props) => mount(PayoutPartnerOptions, {
-        props: {partners: [company(TERRAPAY), company(TEST_PARTNER)], label: 'Payout partner', ...props},
+        props: {partners: [company(TERRAPAY), company(TEST_PARTNER)], label: LABEL, ...props},
     });
 
     it('lists every partner and checks the quote\'s own, matched by id', () => {
@@ -42,7 +71,7 @@ describe('the payout partner picker', () => {
 
         expect(radios(wrapper).map(r => r.text())).toEqual(['TerraPay', 'Test Partner']);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe('Payout partner');
+        expect(wrapper.get('[role="radiogroup"]').attributes('aria-label')).toBe(LABEL);
     });
 
     it('hands the choice up and does not check it itself', async () => {
@@ -77,7 +106,7 @@ describe('the payout partner picker', () => {
     it('says so when the choice came back replaced', () => {
         const wrapper = mountPicker({modelValue: company(TERRAPAY), requested: company(TEST_PARTNER)});
 
-        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
     });
 
     // The pressed partner keeps the focus, so a selected look that follows
@@ -86,7 +115,7 @@ describe('the payout partner picker', () => {
     it('gives only the partner the quote is priced with the selected look', async () => {
         const wrapper = mount(PayoutPartnerOptions, {
             attachTo: document.body,
-            props: {partners: [company(TERRAPAY), company(TEST_PARTNER)], label: 'Payout partner', modelValue: company(TERRAPAY)},
+            props: {partners: [company(TERRAPAY), company(TEST_PARTNER)], label: LABEL, modelValue: company(TERRAPAY)},
         });
 
         await radioFor(wrapper, TEST_PARTNER).trigger('click');
@@ -133,11 +162,11 @@ describe('the picker in the calculator', () => {
         });
     }
 
-    async function mountCalculator() {
+    async function mountCalculator(props = {}) {
         const store = useCustomerStore(pinia);
         store.isLoaded = true;
         store.customer.data = Customer.getInstance(fixture('profile-05-onboarded'));
-        const wrapper = mount(Calculator, {global: {plugins: [pinia], stubs}});
+        const wrapper = mount(Calculator, {props, global: {plugins: [pinia], stubs}});
         await flushPromises();
 
         return wrapper;
@@ -228,7 +257,29 @@ describe('the picker in the calculator', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
+    });
+
+    // Send money saves the quote on screen, so it goes with the partner the
+    // console priced and never the one pressed, which the screen has just said
+    // cannot take the amount. The recipient's Send posts the same quote.
+    it.each([
+        ['with no recipient', () => ({}), () => '/client/v1/quote'],
+        ['to a recipient', () => ({recipient: Recipient.getInstance(fixture('recipient-detail'))}), () => `/client/v1/recipient/send-money/${fixture('recipient-detail').id}`],
+    ])('saves the partner the console put in place of the one pressed, %s', async (_, props, url) => {
+        quoteApi({replaces: {[TEST_PARTNER.id]: TERRAPAY}});
+        const wrapper = await mountCalculator(props());
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+        expect(checkedPartner(wrapper)).toBe('TerraPay');
+        axios.post.mockResolvedValue({data: fixture('quote-saved')});
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post.mock.calls[0][0]).toBe(url());
+        expect(axios.post.mock.calls[0][1].payout_company_id).toBe(TERRAPAY.id);
     });
 
     // The console keeps a chosen partner while it can pay the amount, so the
@@ -259,7 +310,7 @@ describe('the picker in the calculator', () => {
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
         expect(wrapper.text()).toContain('The amount field must be a number.');
-        expect(wrapper.text()).not.toContain("This amount can't go through");
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
 
         wrapper.getComponent({name: 'MoneyInput'}).vm.$emit('update:amount', 50);
         await vi.advanceTimersByTimeAsync(300);
@@ -267,6 +318,85 @@ describe('the picker in the calculator', () => {
 
         expect(lastGetParams().payout_company_id).toBe(TEST_PARTNER.id);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
+    });
+
+    // Only a quote that came back says anything of a partner. Refused on the
+    // partner itself, the console has said nothing about whether the amount
+    // can go through them.
+    it('says nothing of the partner when the request is refused on the partner itself', async () => {
+        quoteApi();
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValueOnce({response: {status: 422, data: {message: 'Invalid payout company.', errors: {payout_company_id: ['Invalid payout company.']}}}});
+
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+
+        expect(checkedPartner(wrapper)).toBe('TerraPay');
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
+    });
+
+    // A request refused outright decides nothing about any partner, so the
+    // line about one put in another's place before goes: kept beside an
+    // amount refused outright, it would name a quote for an amount that
+    // cannot be sent at all.
+    it('says nothing of the partner beside a later amount refused outright, after the choice was replaced', async () => {
+        const LIMIT = 'You have reached your sending limit for this period. You cannot send more at the moment. Need a higher limit? please contact our customer support team.';
+        quoteApi({replaces: {[TEST_PARTNER.id]: TERRAPAY}});
+        const wrapper = await mountCalculator();
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
+        axios.get.mockRejectedValueOnce({response: {status: 422, data: {message: LIMIT, errors: {send_amount: [LIMIT]}}}});
+
+        wrapper.getComponent({name: 'MoneyInput'}).vm.$emit('update:amount', 5000);
+        await vi.advanceTimersByTimeAsync(300);
+        await flushPromises();
+
+        expect(wrapper.findAllComponents({name: 'MoneyInput'}).flatMap(field => field.props('errors'))).toEqual([LIMIT]);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
+    });
+
+    // Not a 422 alone. A failure with a message, or one that never reached
+    // the console, puts its panel in place of the whole form, picker and all,
+    // so no line can stand beside it. A gateway's 503 page carries no message
+    // for that panel, so the form stays up with the old quote, and the line
+    // would stay with it.
+    it('says nothing of the partner after a 503 with no message of its own, after the choice was replaced', async () => {
+        quoteApi({replaces: {[TEST_PARTNER.id]: TERRAPAY}});
+        const wrapper = await mountCalculator();
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
+        axios.get.mockRejectedValueOnce({response: {status: 503, data: '<html><body><h1>503 Service Temporarily Unavailable</h1></body></html>'}});
+
+        wrapper.getComponent({name: 'MoneyInput'}).vm.$emit('update:amount', 5000);
+        await vi.advanceTimersByTimeAsync(300);
+        await flushPromises();
+
+        expect(wrapper.find('[role="radiogroup"]').exists()).toBe(true);
+        expect(wrapper.text()).not.toContain(NOT_THROUGH);
+    });
+
+    // The quote on screen stands when a partner pressed is refused the
+    // amount, priced with the partner it already had, and Send money saves
+    // that quote: the refusal beside the amount does not hold Send at the
+    // amount on screen.
+    it('still sends the quote on screen, with its partner, once a partner pressed is refused the amount', async () => {
+        quoteApi();
+        const wrapper = await mountCalculator();
+        axios.get.mockRejectedValueOnce({response: {status: 422, data: {message: 'Amount is too big.', errors: {send_amount: ['Amount is too big.']}}}});
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+        expect(checkedPartner(wrapper)).toBe('TerraPay');
+        expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBeUndefined();
+        axios.post.mockResolvedValue({data: fixture('quote-saved')});
+
+        await wrapper.get('form').trigger('submit');
+        await flushPromises();
+
+        expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(axios.post.mock.calls[0][0]).toBe('/client/v1/quote');
+        expect(axios.post.mock.calls[0][1].payout_company_id).toBe(TERRAPAY.id);
     });
 
     it('stays on screen while it re-prices, and takes no second choice', async () => {
