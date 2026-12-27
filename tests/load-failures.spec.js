@@ -19,6 +19,24 @@ describe('LoadFailurePanel', () => {
     expect(w.emitted('retry')).toHaveLength(1);
   });
 
+  // It drew the button twice, one under the other, from SD-1017 on: every
+  // screen that offers to load again showed two of the same button.
+  it('offers Try again once', () => {
+    const w = mount(LoadFailurePanel, {props: {title: 'Nope', retryLabel: en.common.tryAgain}, global: {stubs: {RouterLink: linkStub}}});
+
+    expect(w.findAll('button').map(b => b.text())).toEqual([en.common.tryAgain]);
+  });
+
+  // The line saying nothing changed was pasted twice with the button, as a
+  // second v-else-if behind one that already matched. Vue never renders that,
+  // so no mounted panel can show it; only the template can.
+  it('holds one retry button and one line saying nothing changed in its template', () => {
+    const s = read('src/components/LoadFailurePanel.vue');
+
+    expect(s.match(/\$emit\('retry'\)/g)).toHaveLength(1);
+    expect(s.match(/account\.nothingChanged/g)).toHaveLength(1);
+  });
+
   it('keeps the stale-link wording when there is nothing to retry', () => {
     const w = mount(LoadFailurePanel, {props: {title: 'Nope'}, global: {stubs: {RouterLink: linkStub}}});
     expect(w.text()).toContain('link may be out of date');
