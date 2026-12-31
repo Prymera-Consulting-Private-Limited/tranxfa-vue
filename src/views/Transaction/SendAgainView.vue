@@ -14,6 +14,7 @@ import {useTransactionUtils} from "@/composables/transaction_utils.js";
 import {PricingRefusal, pricingRefusal, useQuoteUtils} from "@/composables/quote_utils.js";
 import {useRecipientUtils} from "@/composables/recipient_utils.js";
 import {failureMessage, getCustomerMessage, logRequestFailure} from "@/composables/api_utils.js";
+import {useCustomerStore} from "@/stores/customer.js";
 import Transaction from "@/models/transaction.js";
 import TransactionQuote from "@/models/transaction_quote.js";
 import AmountType from "@/enums/amount_type.js";
@@ -42,6 +43,7 @@ const props = defineProps({
 const transactionUtils = useTransactionUtils();
 const quoteUtils = useQuoteUtils();
 const recipientUtils = useRecipientUtils();
+const customerStore = useCustomerStore();
 
 const QUOTE_CORRIDOR = ['paymentCountry', 'paymentCurrency', 'payoutCountry', 'payoutCurrency', 'payoutMethod'];
 
@@ -91,6 +93,7 @@ const failure = ref(null);
  * way on. Nothing here offers to ask again.
  */
 const halt = ref(null);
+const haltMessage = ref(null);
 
 /**
  * @type {Ref<TransactionQuote|null>}
@@ -129,6 +132,23 @@ const isRepricing = ref(false);
 const partnerFailure = ref(null);
 const isContinuing = ref(false);
 const quoteHeading = ref(null);
+
+/**
+ * Why the console will not take a transfer on this corridor and amount, as
+ * the calculator shows it in place of Send money. Only Get Quote carries it:
+ * Repeat answers as a saved quote, which never does, so it is read from the
+ * Get Quote partnersFor() makes, and is unknown when that fails.
+ *
+ * @type {Ref<string|null>}
+ */
+const transferDisableReason = ref(null);
+
+// Read as the calculator reads it; the route guard loads the customer first.
+const isBlockedForSending = computed(() => !!customerStore.customer.data?.isBlockedForSending);
+
+// The calculator's two checks before it offers Send money. Send again offers
+// the same wizard, so it is held to them before it offers Continue.
+const mayContinue = computed(() => !isBlockedForSending.value && !transferDisableReason.value);
 
 // MoneyInput renders a number with the currency's places. Only the field
 // sees it; the request still carries the raw string in `amount`.
@@ -186,8 +206,13 @@ function amountTypeChanged(value) {
   amountErrors.value = [];
 }
 
-function halted(message, to, label) {
+async function halted(message, to, label) {
   halt.value = {message, to, label};
+  // The form, or the quote with the partner just pressed, has gone, and focus
+  // would go with it to the page itself. The message is where the customer
+  // reads on from, and its link is the next stop.
+  await nextTick();
+  haltMessage.value?.focus();
 }
 
 /**
@@ -267,11 +292,16 @@ function repriceRefused(error, partner, pressed) {
  * only one: that is no choice, and the quote already has them.
  *
  * Read from an unsaved Get Quote for the same corridor and amount, and only
- * these two fields of it: its prices are not the saved quote's, and its id can
+ * the fields named here: its prices are not the saved quote's, and its id can
  * be another saved quote's. A GET that cannot price the corridor quietly
  * prices another one (SD-1752), so an answer for a different corridor offers
  * nothing. Nor does a GET that fails: the API does not require a choice, and
  * the quote already has the best-rate partner that can pay.
+ *
+ * Besides require_payout_company_selection and payout_companies, that is the
+ * answer's transfer_disable_reason, kept whichever corridor it answered for:
+ * nothing says a reason belongs to the corridor rather than the customer, and
+ * a check the calculator makes is not set aside on a guess.
  *
  * @param {TransactionQuote} repeated
  * @returns {Promise<Company[]>}
@@ -292,6 +322,7 @@ async function partnersFor(repeated) {
     return [];
   }
   const priced = quoteUtils.quote.data;
+  transferDisableReason.value = priced.transferDisableReason || null;
   const sameCorridor = QUOTE_CORRIDOR.every(field => priced[field]?.id && priced[field].id === repeated[field]?.id);
   const asksForPartner = sameCorridor && priced.requirePayoutCompanySelection === true;
 
@@ -403,6 +434,7 @@ async function getTodaysQuote() {
   isRepeating.value = true;
   askedPartner.value = null;
   recipientPaidElsewhere.value = false;
+  transferDisableReason.value = null;
   askedAmount.value = {amountType: amountType.value, amount: amount.value};
   try {
     const response = await transactionUtils.repeat(transaction.value.id, {
@@ -450,7 +482,7 @@ async function changeAmount() {
 }
 
 function continueToTransfer() {
-  if (isContinuing.value || isRepricing.value || !quote.value) {
+  if (!mayContinue.value || isContinuing.value || isRepricing.value || !quote.value) {
     return;
   }
   isContinuing.value = true;
@@ -485,8 +517,11 @@ function continueToTransfer() {
                 <ExclamationTriangleIcon class="size-5 text-warning-400" aria-hidden="true" />
               </div>
               <div class="ml-3">
-                <p class="text-sm/6 text-warning-700">{{ halt.message }}</p>
-                <router-link :to="halt.to" class="mt-3 inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-4 text-sm/6 font-semibold text-gray-700 transition hover:bg-gray-50">{{ halt.label }}</router-link>
+                <!-- Where focus goes once the halt replaces the page: not a
+                     control, so out of the tab order, as the quote's heading
+                     is. -->
+                <p ref="haltMessage" tabindex="-1" class="text-sm/6 text-warning-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ halt.message }}</p>
+                <router-link :to="halt.to" class="mt-3 inline-flex min-h-11 items-center rounded-xl border border-gray-300 bg-white px-4 text-sm/6 font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700">{{ halt.label }}</router-link>
               </div>
             </div>
           </div>
@@ -561,9 +596,38 @@ function continueToTransfer() {
               />
               <InlineFailure :message="partnerFailure" />
             </div>
+            <!-- The calculator's two checks, in its words and its look, where
+                 Continue would be: a customer blocked from sending first, then
+                 the console's reason. Not bled to the card's edges as the
+                 calculator's are, since Change amount still follows. -->
+            <div v-if="isBlockedForSending" class="mt-8 rounded-md bg-warning-50 p-4">
+              <div class="flex">
+                <div class="shrink-0">
+                  <ExclamationTriangleIcon class="size-5 mt-0.5 text-warning-400" aria-hidden="true" />
+                </div>
+                <div class="ml-3">
+                  <h3 class="text-sm/6 font-medium text-warning-800">{{ $t('calculator.yourAbilityToSendMoney') }}</h3>
+                  <div class="mt-2 text-sm/6 text-warning-700">
+                    <p>{{ $t('calculator.pleaseReachOutToOur') }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div v-else-if="transferDisableReason" class="mt-8 rounded-md bg-warning-50 p-4">
+              <div class="flex">
+                <div class="shrink-0">
+                  <ExclamationTriangleIcon class="size-5 mt-0.5 text-warning-400" aria-hidden="true" />
+                </div>
+                <div class="ml-3">
+                  <div class="text-sm/6 text-warning-700">
+                    <p>{{ transferDisableReason }}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div class="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
               <button type="button" @click="changeAmount" :disabled="isRepricing || isContinuing" class="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-xl border border-gray-300 bg-white px-4 text-sm/6 font-semibold text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-75">{{ $t('transfer.sendAgain.changeAmount') }}</button>
-              <button type="button" @click="continueToTransfer" :disabled="isRepricing || isContinuing" class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-x-2 rounded-xl bg-brand-700 px-4 text-sm/6 font-semibold text-white shadow-xs transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-75">{{ $t('transfer.sendAgain.continue') }}<ArrowRightIcon class="-mr-0.5 size-5" aria-hidden="true" /></button>
+              <button v-if="mayContinue" type="button" @click="continueToTransfer" :disabled="isRepricing || isContinuing" class="inline-flex min-h-11 cursor-pointer items-center justify-center gap-x-2 rounded-xl bg-brand-700 px-4 text-sm/6 font-semibold text-white shadow-xs transition hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700 disabled:cursor-not-allowed disabled:opacity-75">{{ $t('transfer.sendAgain.continue') }}<ArrowRightIcon class="-mr-0.5 size-5" aria-hidden="true" /></button>
             </div>
           </div>
         </div>

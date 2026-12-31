@@ -153,6 +153,10 @@ async function getQuote() {
     if (axios.isCancel?.(e) || e?.code === 'ERR_CANCELED' || e?.name === 'CanceledError') {
       return false;
     }
+    // A failed re-quote says nothing about who priced it, so the line saying
+    // one partner was put in another's place goes too: left beside an amount
+    // refused outright, it would describe a quote that cannot be sent.
+    answeredPayoutCompany.value = null;
     // Optional chaining because a request that never got a response has no
     // `response` at all. Reading through it threw inside this catch, and now
     // that getQuote can be called from a timer there is no caller left to

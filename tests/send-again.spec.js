@@ -6,10 +6,13 @@ import axios from "axios";
 import {fixture} from "./fixtures.js";
 import {installFakeEcho, modalStubs} from "./helpers.js";
 import en from "@/locales/en.json";
+import i18n from "@/i18n.js";
 import {useCustomerStore} from "@/stores/customer.js";
 import {useTransactionUtils} from "@/composables/transaction_utils.js";
 import {PricingRefusal, pricingRefusal} from "@/composables/quote_utils.js";
+import PayoutPartnerOptions from "@/components/Transaction/PayoutPartnerOptions.vue";
 import Transaction from "@/models/transaction.js";
+import Customer from "@/models/customer.js";
 import TransactionState from "@/enums/transaction_state.js";
 import PaymentState from "@/enums/payment_state.js";
 
@@ -53,6 +56,8 @@ const COMPLIANCE_REVIEW_PENDING_TYPE = 'compliance_review_pending';
 // The console's own words (lang/en/message.php), not placeholders (PM-009).
 const UNDER_REVIEW = 'We are reviewing your account before you can send money. Please try again later, or contact support if you need help sooner.';
 const LIMIT = 'You have reached your sending limit for this period. You cannot send more at the moment. Need a higher limit? please contact our customer support team.';
+// Laravel's words for its numeric rule on the amount.
+const NOT_A_NUMBER = 'The amount field must be a number.';
 
 const refusal = (status, data) => Object.assign(new Error(`Request failed with status code ${status}`), {
     status,
@@ -202,11 +207,47 @@ async function changeAmount(wrapper) {
     await flushPromises();
 }
 
-// The picker's line for a partner the console did not price.
-const NOT_THROUGH = "This amount can't go through";
+// The picker's line for a partner the console did not price, and the line for
+// an old partner no longer offered, read from the catalogue: their words are
+// pinned once, in 'the two sentences ruled', and the screens follow them.
+const notThrough = (requested, partner) => i18n.global.t('transfer.payoutPartner.amountCannotGoThrough', {requested: requested.title, partner: partner.title});
+const NOT_THROUGH = en.transfer.payoutPartner.amountCannotGoThrough.split('{requested}')[0].trim();
+const previousPartnerGone = (partner) => i18n.global.t('transfer.sendAgain.previousPartnerGone', {partner: partner.title});
+
+// Each line is read from the line itself, not the page around it: the radios
+// print every partner's name, so the page would hold the names whatever the
+// line said. A sentence built from the catalogue follows a rewording that
+// names no partner, so the names are checked too.
+//
+// The line is about a quote, which is not a transfer until it is paid, and
+// this page opens on transfers never paid or cancelled. So it says who the
+// quote is with, never that anyone will pay the money out.
+function expectNotThrough(wrapper, requested, partner) {
+    const line = wrapper.findComponent(PayoutPartnerOptions).find('[role="status"]');
+
+    expect(line.text()).toBe(notThrough(requested, partner));
+    expect(line.text()).toContain(requested.title);
+    expect(line.text()).toContain(partner.title);
+    expect(line.text()).not.toMatch(/\b(will pay|pays? it out|paid)\b/i);
+}
+
+const previousPartnerLine = (wrapper, partner) => wrapper.findAll('p').find(p => p.text() === previousPartnerGone(partner));
 
 beforeEach(() => {
     vi.clearAllMocks();
+});
+
+// Send again opens on a transfer never paid, or since cancelled. The words
+// before these said a partner had paid out or would, which is false there, so
+// these two were ruled word for word. A list of banned words cannot judge a
+// new wording true, so any rewording fails here and goes back for a ruling.
+describe('Send again: the two sentences ruled true of a transfer never paid', () => {
+    it.each([
+        ['transfer.sendAgain.previousPartnerGone', '{partner}, the payout partner on your earlier transfer, no longer pays out this way.'],
+        ['transfer.payoutPartner.amountCannotGoThrough', 'This amount can\'t go through {requested}, so your quote is with {partner}.'],
+    ])('%s reads as ruled', (key, ruled) => {
+        expect(key.split('.').reduce((node, part) => node?.[part], en)).toBe(ruled);
+    });
 });
 
 describe('repeat() in transaction_utils', () => {
@@ -223,6 +264,10 @@ describe('what a refused pricing POST means', () => {
     it.each([
         [412, {type: 'more_authentication_required', message: 'x'}, PricingRefusal.MFA_REQUIRED],
         [412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW}, PricingRefusal.COMPLIANCE_REVIEW],
+        // Only the two types named above mean anything here: a 412 read as MFA
+        // for being "not compliance" would leave the page waiting on a
+        // redirect the interceptor never makes.
+        [412, {type: 'missing_recipient', message: 'Recipient is not selected for this quote.'}, PricingRefusal.OTHER],
         [422, {message: LIMIT, errors: {send_amount: [LIMIT]}}, PricingRefusal.AMOUNT],
         [422, {message: 'The amount field must be greater than 0.', errors: {amount: ['The amount field must be greater than 0.']}}, PricingRefusal.AMOUNT],
         [422, {message: 'Invalid target country.', errors: {payout_country_id: ['Invalid target country.']}}, PricingRefusal.CORRIDOR],
@@ -241,6 +286,15 @@ describe('what a refused pricing POST means', () => {
     it('carries the console\'s message for a compliance review, and the amount\'s own words', () => {
         expect(pricingRefusal(refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW})).message).toBe(UNDER_REVIEW);
         expect(pricingRefusal(refusal(422, {message: LIMIT, errors: {send_amount: [LIMIT]}})).messages).toEqual([LIMIT]);
+    });
+
+    // Every other 422 here has one error, so its top-level message is that
+    // error word for word and cannot show which was read. Laravel's message for
+    // more than one is the first plus "(and N more error)", never the second.
+    it('carries each amount error, not the top-level message, when there is more than one', () => {
+        const failed = refusal(422, {message: `${LIMIT} (and 1 more error)`, errors: {send_amount: [LIMIT], amount: [NOT_A_NUMBER]}});
+
+        expect(pricingRefusal(failed)).toEqual({kind: PricingRefusal.AMOUNT, messages: [LIMIT, NOT_A_NUMBER]});
     });
 
     it('is OTHER for a request that never got an answer', () => {
@@ -624,7 +678,7 @@ describe('Send again: a quote for another amount than the one asked for', () => 
             expect(sendMoneyCalls()).toHaveLength(1);
             expect(checkedPartner(wrapper)).toBe('Test Partner');
             expect(wrapper.text()).not.toContain("We can't send that amount");
-            expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
+            expectNotThrough(wrapper, TERRAPAY, TEST_PARTNER);
             await continueButton(wrapper).trigger('click');
             expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
         });
@@ -698,6 +752,124 @@ describe('Send again: today\'s quote', () => {
         expect(wrapper.text()).toContain('Grace Hopper is no longer one of your recipients.');
         await wrapper.findAll('button').find(b => b.text().includes(en.transfer.sendAgain.continue)).trigger('click');
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
+    });
+});
+
+/**
+ * The owner's ruling: Send again holds to the two checks the calculator makes
+ * before it offers Send (Calculator.vue), since it offers the same wizard. A
+ * customer blocked from sending is told what the calculator tells them, and a
+ * quote's transfer_disable_reason is shown where the button would be. Only Get
+ * Quote carries that reason: Repeat answers as a saved quote, which never has
+ * one, so it is read from the Get Quote the page makes about partners.
+ */
+describe('Send again: the calculator\'s checks before the wizard', () => {
+    // No capture carries a reason, so these words stand in for the console's.
+    const REASON = 'Transfers on this route are paused for now.';
+
+    const signIn = (changes = {}) => {
+        useCustomerStore(pinia).customer.data = Customer.getInstance({...fixture('profile-05-onboarded'), ...changes});
+    };
+
+    afterEach(() => {
+        useCustomerStore(pinia).customer.data = null;
+    });
+
+    async function expectNoWayOn(wrapper) {
+        expect(wrapper.text()).toContain(en.transfer.sendAgain.todaysRate);
+        expect(continueButton(wrapper)).toBeUndefined();
+        wrapper.vm.continueToTransfer();
+        expect(router.push).not.toHaveBeenCalled();
+    }
+
+    it('offers Continue to a customer free to send, on a quote with no reason', async () => {
+        signIn();
+        api();
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(wrapper.text()).not.toContain(en.calculator.yourAbilityToSendMoney);
+        expect(continueButton(wrapper).exists()).toBe(true);
+    });
+
+    it('tells a customer blocked from sending what the calculator tells them, with no Continue', async () => {
+        signIn({is_blocked_for_sending: true});
+        api();
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(wrapper.text()).toContain(en.calculator.yourAbilityToSendMoney);
+        expect(wrapper.text()).toContain(en.calculator.pleaseReachOutToOur);
+        await expectNoWayOn(wrapper);
+    });
+
+    // The calculator reads the reason only for a customer free to send, so a
+    // blocked one is told the one thing they can act on, not both stacked.
+    it('tells a customer blocked from sending only that, when the quote has a reason too', async () => {
+        signIn({is_blocked_for_sending: true});
+        api({quote: {...fixture('quote-send-100'), transfer_disable_reason: REASON}});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(wrapper.text()).toContain(en.calculator.yourAbilityToSendMoney);
+        expect(wrapper.text()).not.toContain(REASON);
+        await expectNoWayOn(wrapper);
+    });
+
+    // Read whichever corridor the Get Quote answered for: nothing says the
+    // reason belongs to the corridor rather than the customer, and a check
+    // the calculator makes is not set aside on a guess.
+    it.each([
+        ['its own corridor', () => ({...fixture('quote-send-100'), transfer_disable_reason: REASON})],
+        ['its own corridor, where a partner is chosen', () => ({...fixture('quote-send-100-partner-required'), transfer_disable_reason: REASON})],
+        ['another corridor', () => {
+            const elsewhere = {...fixture('quote-send-100'), transfer_disable_reason: REASON};
+            elsewhere.payout_method = {...elsewhere.payout_method, id: 'another-method'};
+            return elsewhere;
+        }],
+    ])('shows the reason Get Quote gives for %s in place of Continue', async (_, quote) => {
+        signIn();
+        api({quote: quote()});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(wrapper.text()).toContain(REASON);
+        await expectNoWayOn(wrapper);
+    });
+
+    it('still shows the reason once another partner is chosen', async () => {
+        signIn();
+        api({quote: {...fixture('quote-send-100-partner-required'), transfer_disable_reason: REASON}, sendMoney: () => repricedWith(TEST_PARTNER)});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        await radioFor(wrapper, TEST_PARTNER).trigger('click');
+        await flushPromises();
+
+        expect(checkedPartner(wrapper)).toBe('Test Partner');
+        expect(wrapper.text()).toContain(REASON);
+        await expectNoWayOn(wrapper);
+    });
+
+    // The reason is an answer's, so one from an earlier quote says nothing of
+    // the next. When asking about partners then fails, the reason is unknown,
+    // and Continue is offered as it is on a first quote whose Get Quote fails.
+    it('forgets an earlier quote\'s reason when asking about partners fails after Change amount', async () => {
+        signIn();
+        api({quote: {...fixture('quote-send-100'), transfer_disable_reason: REASON}});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+        expect(wrapper.text()).toContain(REASON);
+        expect(continueButton(wrapper)).toBeUndefined();
+
+        await changeAmount(wrapper);
+        api({quote: refusal(500, {message: 'Server Error'})});
+        await getTodaysQuote(wrapper);
+
+        expect(quoteGets()).toHaveLength(2);
+        expect(wrapper.text()).toContain(en.transfer.sendAgain.todaysRate);
+        expect(wrapper.text()).not.toContain(REASON);
+        expect(continueButton(wrapper)).toBeDefined();
     });
 });
 
@@ -799,7 +971,7 @@ describe('Send again: the payout partner', () => {
 
         expect(sendMoneyCalls()[0][1].payout_company_id).toBe(TERRAPAY.id);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
+        expectNotThrough(wrapper, TERRAPAY, TEST_PARTNER);
     });
 
     // A named partner whose rates stop short of the amount is refused before
@@ -821,7 +993,7 @@ describe('Send again: the payout partner', () => {
         await getTodaysQuote(wrapper);
 
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).toContain("This amount can't go through TerraPay, so Test Partner will pay it out.");
+        expectNotThrough(wrapper, TERRAPAY, TEST_PARTNER);
         expect(wrapper.text()).not.toContain("TerraPay can't");
         expect(wrapper.text()).not.toContain(words);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
@@ -853,6 +1025,9 @@ describe('Send again: the payout partner', () => {
         expect(router.push).toHaveBeenCalledWith({name: 'transferWizard', params: {quoteId: repeated().id}});
     });
 
+    // The line names the old partner as the earlier transfer's, never as the
+    // one that paid it out: Send again is offered on a transfer never paid or
+    // cancelled too, and transaction-detail is one never paid (CREATED).
     it('does not preselect the old partner once it is gone, and says so', async () => {
         const withoutTerraPay = {...fixture('quote-send-100-partner-required'), payout_companies: [TEST_PARTNER, OTHER_PARTNER], payout_company: TEST_PARTNER};
         api({quote: withoutTerraPay, repeat: {...repeated(), payout_company: TEST_PARTNER}});
@@ -862,13 +1037,17 @@ describe('Send again: the payout partner', () => {
         expect(sendMoneyCalls()).toHaveLength(0);
         expect(radios(wrapper).map(r => r.text())).toEqual(['Test Partner', 'Other Partner']);
         expect(checkedPartner(wrapper)).toBe('Test Partner');
-        expect(wrapper.text()).toContain('TerraPay, who paid out your earlier transfer, no longer pays out this way.');
+        const line = previousPartnerLine(wrapper, TERRAPAY);
+        expect(line?.exists(), 'the line, as the catalogue words it').toBe(true);
+        expect(line.text()).toContain(TERRAPAY.title);
+        expect(transfer().state.code).toBe(TransactionState.CREATED);
+        expect(line.text()).not.toMatch(/\b(delivered|sent|received|paid)\b/i);
     });
 
     // One partner is no choice, so nothing is asked: the quote Repeat gave
-    // already has them, whether or not they paid out the earlier transfer.
+    // already has them, whether or not they were on the earlier transfer.
     it.each([
-        ['who paid out the earlier transfer', TERRAPAY],
+        ['the partner on the earlier transfer', TERRAPAY],
         ['who is new since the earlier transfer', TEST_PARTNER],
     ])('shows no picker for a single partner, %s, and goes on with them', async (_, partner) => {
         api({
@@ -879,7 +1058,7 @@ describe('Send again: the payout partner', () => {
         await getTodaysQuote(wrapper);
 
         expect(wrapper.text()).not.toContain(en.transfer.sendAgain.payoutPartner);
-        expect(wrapper.text()).not.toContain('no longer pays out this way');
+        expect(wrapper.text()).not.toContain(previousPartnerGone(TERRAPAY));
         await expectRepeatQuoteAsItCame(wrapper);
     });
 
@@ -921,7 +1100,7 @@ describe('Send again: the payout partner', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
     });
 
     // Refused before the console would replace it: the same news, in the same
@@ -938,7 +1117,7 @@ describe('Send again: the payout partner', () => {
         await flushPromises();
 
         expect(checkedPartner(wrapper)).toBe('TerraPay');
-        expect(wrapper.text()).toContain("This amount can't go through Test Partner, so TerraPay will pay it out.");
+        expectNotThrough(wrapper, TEST_PARTNER, TERRAPAY);
         expect(wrapper.text()).not.toContain("Test Partner can't");
         expect(wrapper.text()).not.toContain(words);
         expect(wrapper.find('[role="alert"]').exists()).toBe(false);
@@ -1123,6 +1302,16 @@ describe('Send again: refusals from Repeat', () => {
         expect(amountErrors(wrapper)).toEqual([message]);
     });
 
+    // The field is handed every error, as the calculator hands its fields
+    // every error; how many it shows is the field's to decide.
+    it('hands every amount error to the amount field, not only the first', async () => {
+        api({repeat: refusal(422, {message: `${LIMIT} (and 1 more error)`, errors: {send_amount: [LIMIT], amount: [NOT_A_NUMBER]}})});
+        const wrapper = await mountSendAgain();
+        await getTodaysQuote(wrapper);
+
+        expect(amountErrors(wrapper)).toEqual([LIMIT, NOT_A_NUMBER]);
+    });
+
     it.each([
         ['payout_country_id', 'Invalid target country.'],
         ['payout_currency_id', 'Invalid target currency.'],
@@ -1141,16 +1330,24 @@ describe('Send again: refusals from Repeat', () => {
     });
 
     // Staff decide the review; asking again only asks again.
+    //
+    // The console's English (UNDER_REVIEW) is the app's own fallback word for
+    // word, so it cannot show which of the two is on screen. These are other
+    // words for the same refusal, as a console worded differently would send
+    // them, so only the console's message being shown passes.
     it('shows a 412 compliance_review_pending in the console\'s words and stops, with nothing to retry', async () => {
+        const CONSOLE_WORDS = 'Our compliance team is reviewing your account. You can send money again once the review is finished.';
+        expect(CONSOLE_WORDS).not.toBe(en.transfer.sendAgain.accountUnderReview);
         vi.useFakeTimers();
         try {
-            api({repeat: refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW})});
+            api({repeat: refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: CONSOLE_WORDS})});
             const wrapper = await mountSendAgain();
             await getTodaysQuote(wrapper);
             await vi.advanceTimersByTimeAsync(60_000);
             await flushPromises();
 
-            expect(wrapper.text()).toContain(UNDER_REVIEW);
+            expect(wrapper.text()).toContain(CONSOLE_WORDS);
+            expect(wrapper.text()).not.toContain(en.transfer.sendAgain.accountUnderReview);
             expect(repeatCalls()).toHaveLength(1);
             expect(wrapper.find('form').exists()).toBe(false);
             expect(wrapper.findAll('button'), 'nothing on the page asks again').toHaveLength(0);
@@ -1316,6 +1513,42 @@ describe('Send again: where focus goes', () => {
 
         expect(document.activeElement.id).toBe('send-again-amount');
     });
+
+    const pressSeeTodaysQuote = async () => {
+        wrapper.get('button[type="submit"]').element.focus();
+        await getTodaysQuote(wrapper);
+    };
+    const pressTestPartner = async () => {
+        await getTodaysQuote(wrapper);
+        const radio = radioFor(wrapper, TEST_PARTNER);
+        radio.element.focus();
+        await radio.trigger('click');
+        await flushPromises();
+    };
+
+    // A refusal that ends the page takes the form, or the quote with the
+    // partner just pressed, away with it. Focus goes to the message, out of
+    // the tab order as the quote's heading is, so the next Tab is the one way
+    // on.
+    it.each([
+        ['a corridor refusal from Repeat', {repeat: refusal(422, {message: 'Invalid payout method.', errors: {payout_method_id: ['Invalid payout method.']}})}, pressSeeTodaysQuote, en.transfer.sendAgain.noLongerOffered],
+        ['a compliance review from Repeat', {repeat: refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW})}, pressSeeTodaysQuote, UNDER_REVIEW],
+        ['a transfer Repeat cannot find', {repeat: refusal(404, {message: 'Transaction not found.'})}, pressSeeTodaysQuote, en.transfer.sendAgain.transferNotFound],
+        ['a compliance review on a partner pressed', {quote: fixture('quote-send-100-partner-required'), sendMoney: () => refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW})}, pressTestPartner, UNDER_REVIEW],
+        // Repeat lands on Test Partner, so the old transfer's TerraPay is
+        // chosen again for the customer (withChosenPartner), and the halt
+        // comes in the middle of See today's quote.
+        ['a compliance review on the old partner chosen again', {quote: fixture('quote-send-100-partner-required'), repeat: {...repeated(), payout_company: TEST_PARTNER}, sendMoney: () => refusal(412, {type: COMPLIANCE_REVIEW_PENDING_TYPE, message: UNDER_REVIEW})}, pressSeeTodaysQuote, UNDER_REVIEW],
+    ])('moves to the message when %s ends the page', async (_, answers, press, message) => {
+        api(answers);
+        await mountAttached();
+
+        await press();
+
+        expect(wrapper.get('[role="alert"]').element.contains(document.activeElement)).toBe(true);
+        expect(document.activeElement.textContent).toBe(message);
+        expect(document.activeElement.getAttribute('tabindex')).toBe('-1');
+    });
 });
 
 describe('Send again: no double submit', () => {
@@ -1389,6 +1622,37 @@ describe('Send again is offered on every transfer', () => {
         expect(link.props('to')).toEqual({name: 'sendAgain', params: {transactionId: payload.id}});
         expect(link.text()).toBe(en.account.sendAgain);
         expect(link.attributes('aria-label')).toBe(`Send again to ${payload.recipient.whole_name}`);
+    });
+
+    // The row opens its own transfer wherever it is pressed: the link to it
+    // carries a span stretched over the nearest positioned box, which must be
+    // the host's row (the source guard below), so nothing in ListItem may be
+    // positioned around it. Send again is positioned and comes later, so it
+    // paints above the span and takes its own presses. jsdom has no layout,
+    // so these are the classes and the order that make it so, not a press.
+    it('stretches the link to that transfer over the row, with Send again above it', () => {
+        const payload = listed();
+        const wrapper = mount(ListItem, {
+            props: {transaction: Transaction.getInstance(payload), niceTime: 'now'},
+            global: {stubs: {RouterLink}},
+        });
+
+        const [view] = linksTo(wrapper, 'viewTransaction');
+        expect(view.props('to')).toEqual({name: 'viewTransaction', params: {transactionId: payload.id}});
+        const stretched = view.find('span.absolute.inset-0');
+        expect(stretched.exists()).toBe(true);
+        expect(stretched.attributes('aria-hidden')).toBe('true');
+        const positioned = [];
+        // Up to the element the test mounts into, which stands in for the row.
+        for (let el = stretched.element.parentElement; el; el = el.parentElement) {
+            if (/(^|\s)(relative|absolute|fixed|sticky)(\s|$)/.test(el.className)) positioned.push(el.className);
+        }
+        expect(positioned, 'a positioned box inside the row would shrink the link to it').toEqual([]);
+
+        const [again] = linksTo(wrapper, 'sendAgain');
+        expect(again.classes()).toContain('relative');
+        expect(view.element.contains(again.element)).toBe(false);
+        expect(view.element.compareDocumentPosition(again.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('on the transfers list, beside the link to the transfer rather than inside it', async () => {
@@ -1551,5 +1815,28 @@ describe('after Send again, in the wizard', () => {
         expect(wrapper.vm.isStepProcessing).toBe(false);
         expect(wrapper.vm.preconditionFailedMessage).toBe('Recipient is not selected for this quote.');
         expect(wrapper.vm.snapshot.value).toBe('selectRecipient');
+    });
+});
+
+describe('Send again: a transfer that will not load', () => {
+    it('offers Try again once, and a way back to all transfers', async () => {
+        api({detail: refusal(500, {message: 'Server Error'})});
+        const wrapper = await mountSendAgain();
+
+        expect(wrapper.text()).toContain(en.transfer.sendAgain.weCouldntLoadThisTransfer);
+        expect(wrapper.findAll('button').filter(b => b.text() === en.common.tryAgain)).toHaveLength(1);
+        expect(linksTo(wrapper, 'transactions').map(l => l.text())).toEqual([en.transfer.sendAgain.allTransfers]);
+        expect(wrapper.find('form').exists()).toBe(false);
+    });
+
+    it('loads the transfer on Try again', async () => {
+        api({detail: refusal(500, {message: 'Server Error'})});
+        const wrapper = await mountSendAgain();
+
+        api();
+        await wrapper.findAll('button').find(b => b.text() === en.common.tryAgain).trigger('click');
+        await flushPromises();
+
+        expect(wrapper.get('#send-again-amount').element.value).toBe('100.00');
     });
 });

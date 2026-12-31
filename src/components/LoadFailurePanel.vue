@@ -34,16 +34,7 @@ defineEmits(['retry'])
     <h1 class="mt-6 text-base font-semibold text-gray-900">{{ title }}</h1>
     <p v-if="message" class="mt-2 max-w-md text-sm/6 text-gray-500">{{ message }}</p>
     <p v-else-if="retryLabel" class="mt-2 max-w-md text-sm/6 text-gray-500">{{ $t('account.nothingChanged') }}</p>
-    <p v-else-if="retryLabel" class="mt-2 max-w-md text-sm/6 text-gray-500">{{ $t('account.nothingChanged') }}</p>
     <p v-else class="mt-2 max-w-md text-sm/6 text-gray-500">{{ $t('account.maybeRemoved') }}</p>
-    <button
-      v-if="retryLabel"
-      type="button"
-      @click="$emit('retry')"
-      class="mt-6 inline-flex min-h-11 items-center rounded-xl bg-brand-700 px-5 py-2.5 text-sm/6 font-medium text-white transition cursor-pointer hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
-    >
-      {{ retryLabel }}
-    </button>
     <button
       v-if="retryLabel"
       type="button"
