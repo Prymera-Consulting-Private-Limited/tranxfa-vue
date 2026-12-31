@@ -1,0 +1,15 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.selamsend.selamsendapp",
+      "sha256_cert_fingerprints": [
+        "57:C0:40:6E:18:B8:27:B1:3E:9C:30:07:BB:94:91:0C:56:E7:D3:15:C3:C4:75:B4:3F:49:11:34:C2:C4:84:D9",
+        "39:8F:3E:59:B5:5C:59:B6:D0:D8:CD:DC:97:47:06:89:33:02:4B:A6:33:46:59:8A:92:C7:4E:F8:3C:BC:CD:F2"
+      ]
+    }
+  }
+]

@@ -1,0 +1,17 @@
+{
+  "applinks": {
+    "apps": [],
+    "details": [
+      {
+        "appID": "V57J4F7DAG.com.selamsend.selamsendapp",
+        "paths": [
+          "/reset-password/*",
+          "/payment/cb/*",
+          "/transaction/*",
+          "/account-verification/upload",
+          "/account-verification/upload/*"
+        ]
+      }
+    ]
+  }
+}
